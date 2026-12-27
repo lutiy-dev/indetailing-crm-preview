@@ -1,4 +1,5 @@
 import {protectedPricing} from './tariffs-api.js?v=7';
+import {suggestWebsiteTariff} from './website-intake-contract.js?v=1';
 import {importCSV,exportCSV} from './catalogue-codec.js?v=7';
 /** Protected current-catalogue panel: do not mount until admin session confirmed.
  * root: dedicated element inside dashboard; crm: CrmClient; getLeads: async () => active lead array,
@@ -83,6 +84,7 @@ export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanc
   const service=select([['','Выберите услугу'],...working.services.map(r=>[r.id,r.id+' · '+r.name+' / '+r.unit])],'Услуга');
   let qty=number(null,.000001,1e6),complexity=number(1,1,100),urgency=number(1,1,100),discount=number(null,0,99),gross=number(null,0,1e12);
   for(let [title,n] of [['Услуга',service],['Объём',qty],['Сложность',complexity],['Срочность',urgency],['Скидка % (пусто = настройка)',discount],['Цена клиенту вручную ₽ (необязательно)',gross]])qbox.append(label(title,n));
+  const incoming=suggestWebsiteTariff(initialLead);if(incoming&&working.services.some(r=>r.id===incoming.tariff&&r.unit===incoming.unit)){service.value=incoming.tariff;if(incoming.quantity!==null)qty.value=String(incoming.quantity);}
   let costs={},detail=el('details');detail.append(el('summary','Прямые затраты и выплаты (пусто = неизвестно)'));
   for(let [key,title] of Object.entries(costTitles)){let n=number(null,0,1e9);n.placeholder='Неизвестно';costs[key]=n;detail.append(label(title,n));}
   qbox.append(detail);
