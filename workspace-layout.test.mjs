@@ -7,7 +7,7 @@ test('desktop right navigation leaves the main workspace in column one even when
  assert.match(desktop,/#workspaceNav\{[^}]*grid-column:2;grid-row:1/);
  assert.match(desktop,/#workspaceLayout>\.workspace-content\{grid-column:1;grid-row:1/);
  assert.match(css.slice(0,css.indexOf('@media(min-width:1050px)')),/#workspaceNavToggle\{display:none\}/);
- assert.match(html,/workspace.css\?v=3/);assert.match(main,/localStorage.getItem\('indetailing.crm.nav.collapsed'\)/);
+ assert.match(html,/workspace.css\?v=4/);assert.match(main,/localStorage.getItem\('indetailing.crm.nav.collapsed'\)/);
 });
 test('desktop logout shares the sidebar but preserves mobile and training logout and existing handler',()=>{
  assert.match(html,/<button[^>]*id="workspaceLogout"[^>]*>/);
@@ -16,12 +16,12 @@ test('desktop logout shares the sidebar but preserves mobile and training logout
  assert.match(css,/#dashboard:has\(#workPanel:not\(\[hidden\]\)\) > \.toolbar > #logout\{display:none\}/);
  assert.match(css.slice(css.indexOf('@media(min-width:1050px)')),/#workspaceNav #workspaceLogout\{display:flex/);
 });
-test('notebook tabs: active section protrudes left and has a champagne fade without moving content or affecting exit',()=>{
+test('notebook tabs: active section protrudes right and has a champagne fade without moving content or affecting exit',()=>{
  const desktop=css.slice(css.indexOf('@media(min-width:1050px)'));
- assert.match(desktop,/#workspaceNav button\[id\^="tab"\]\{[^}]*border-radius:12px 4px 4px 12px/);
- assert.match(desktop,/#workspaceNav button\[id\^="tab"\]\[aria-pressed=true\]\{[^}]*margin-left:-6px[^}]*width:calc\(100% \+ 6px\)[^}]*linear-gradient\([^}]*box-shadow/);
- assert.doesNotMatch(css.slice(0,css.indexOf('@media(min-width:1050px)')),/margin-left:-6px/);
- assert.match(html,/workspace.css\?v=3/);
+ assert.match(desktop,/#workspaceNav button\[id\^="tab"\]\{[^}]*border-radius:4px 12px 12px 4px/);
+ assert.match(desktop,/#workspaceNav button\[id\^="tab"\]\[aria-pressed=true\]\{[^}]*margin-right:-6px[^}]*width:calc\(100% \+ 6px\)[^}]*linear-gradient\([^}]*box-shadow/);
+ assert.doesNotMatch(css.slice(0,css.indexOf('@media(min-width:1050px)')),/margin-right:-6px/);
+ assert.match(html,/workspace.css\?v=4/);
 });
 test('sidebar exit is a labeled compact SVG icon and does not mimic the active section tab',()=>{
  assert.match(html,/<button[^>]*id="workspaceLogout"[^>]*aria-label="Выйти"[^>]*>[\s\S]*?<svg[^>]*viewBox="0 0 24 24"/);
