@@ -1,6 +1,6 @@
 import {mountOverview} from './overview.js?v=1';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
-import {mountGallery} from './gallery.js?v=8';
+import {mountGallery} from './gallery.js?v=9';
 import {mountWorkOperations} from './work-operations.js?v=11';
 import {buildPhotoPanel,createByteaAdapter,isCanonicalSynthetic} from './photos-bytea.js?v=8';
 import {leadSearchParams,paging} from './lead-search.js?v=8';
