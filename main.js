@@ -69,3 +69,5 @@ function setNavCollapsed(value){workspaceLayout.classList.toggle('nav-collapsed'
 try{setNavCollapsed(localStorage.getItem('indetailing.crm.nav.collapsed')==='true')}catch{}
 workspaceToggle.onclick=()=>{const value=!workspaceLayout.classList.contains('nav-collapsed');setNavCollapsed(value);try{localStorage.setItem('indetailing.crm.nav.collapsed',String(value))}catch{}};
 for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggle)')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
+
+$('workspaceLogout').onclick=()=>$('logout').click();
