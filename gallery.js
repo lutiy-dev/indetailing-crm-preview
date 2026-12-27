@@ -11,10 +11,16 @@ export async function prepareGalleryPhoto(file){
  }finally{bmp.close()}
 }
 export const safeGalleryData=x=>typeof x==='string'&&x.length<=533336&&/^[A-Za-z0-9+/]+={0,2}$/.test(x)?'data:image/jpeg;base64,'+x:null;
+export async function importLegacyGallery(crm,flags){
+ if(flags?.rights!==true||flags.nonidentifying!==true||flags.confirm!==true)throw Error('EXPLICIT_REVIEW_REQUIRED');
+ const result=await crm.request('/rest/v1/rpc/crm_gallery_import_legacy','POST',{p_rights:true,p_nonidentifying:true,p_confirm:true});
+ if(!result||!((result.imported===2&&result.replayed===false)||(result.imported===0&&result.replayed===true)))throw Error('INVALID_IMPORT_ACK');
+ return result;
+}
 export function mountGallery({root,crm,onError=()=>{},enhanceSelect}){
  let disposed=false,epoch=0,busy=false,pending=null;
  const rpc=(n,d={})=>crm.request('/rest/v1/rpc/'+n,'POST',d);
- const head=el('h2','Галерея работ'),status=el('p','Загрузка…','sub'),body=el('div');status.setAttribute('role','status');root.replaceChildren(head,el('p','Только вымышленные фотографии в LAB. Фото заявок сюда не переносятся.'),status,body);
+ const head=el('h2','Галерея работ'),status=el('p','Загрузка…','sub'),body=el('div');status.setAttribute('role','status');root.replaceChildren(head,el('p','Два ранее опубликованных кадра можно перенести из сайта. Остальные загрузки — только учебные; фото заявок сюда не переносятся.'),status,body);
  const say=s=>{if(!disposed)status.textContent=s};
  const run=async f=>{if(disposed||busy)return;busy=true;const e=++epoch;try{await f(()=>!disposed&&epoch===e)}catch(err){say(err.message);onError(err)}finally{busy=false}};
  const button=(s,f)=>{const b=el('button',s,'secondary');b.type='button';b.onclick=f;return b};
@@ -22,7 +28,14 @@ export function mountGallery({root,crm,onError=()=>{},enhanceSelect}){
  for(const [k,t,opts] of [['category','Категория',cats],['phase','Кадр',phases]]){const l=el('label',t),i=el('select');for(const [val,txt] of Object.entries(opts)){const o=el('option',txt);o.value=val;i.append(o)}i.value=v[k]??Object.keys(opts)[0];l.append(i);box.append(l);inputs[k]=i;if(enhanceSelect)enhanceSelect(i,t,'service')}
  return {box,data:()=>Object.fromEntries(Object.entries(inputs).map(([k,i])=>['p_'+k,i.value]))}}
  function check(text){let l=el('label'),i=el('input');i.type='checkbox';l.append(i,document.createTextNode(' '+text));return {l,i}}
- async function load(active){let d=await rpc('crm_gallery_list');if(!active())return;body.replaceChildren();say(d.public_enabled?'Публичный показ разрешён':'LAB: публичная выдача отключена');const draftId=crypto.randomUUID();const f=fields(),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const l=el('label','Фото работы');l.append(file);const preview=el('img');preview.alt='Предпросмотр черновика';preview.className='gallery-preview';preview.hidden=true;let bytes=null,g=0;
+ async function load(active){let d=await rpc('crm_gallery_list');if(!active())return;body.replaceChildren();say(d.public_enabled?'Публичный показ разрешён':'LAB: публичная выдача отключена');
+ if(!d.public_enabled&&!(d.items??[]).some(x=>x.state==='approved')){
+  const migration=el('section',null,'gallery-editor'),rights=check('Подтверждаю право публикации этих двух ранее показанных работ'),nonid=check('Подтверждаю отсутствие идентифицирующих данных'),consent=check('Перенести и опубликовать ровно две существующие фотографии');
+  migration.append(el('h3','Перенос двух работ с сайта'),el('p','Процесс нанесения и готовый результат. Исходники сохранены; демонстрационные повторы не переносятся.'),rights.l,nonid.l,consent.l,button('Перенести две работы',()=>run(async ok=>{
+   const result=await importLegacyGallery(crm,{rights:rights.i.checked,nonidentifying:nonid.i.checked,confirm:consent.i.checked});if(!ok())return;await load(ok);if(ok())say(result.replayed?'Работы уже перенесены; текущие одобрения сохранены.':'Две работы перенесены и одобрены. Публичная выдача включена.');
+  })));body.append(migration);
+ }
+ const draftId=crypto.randomUUID();const f=fields(),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const l=el('label','Фото работы');l.append(file);const preview=el('img');preview.alt='Предпросмотр черновика';preview.className='gallery-preview';preview.hidden=true;let bytes=null,g=0;
  file.onchange=async()=>{let idx=++g;bytes=null;preview.hidden=true;preview.removeAttribute('src');try{let b=await prepareGalleryPhoto(file.files?.[0]);if(disposed||idx!==g)return;bytes=b;preview.src=safeGalleryData(b);preview.hidden=false;say('Готово к сохранению черновика')}catch(e){if(!disposed&&idx===g)say(e.message)}};
  const ack=check('Подтверждаю, что это синтетическое фото, а не фото клиента');body.append(l,preview,f.box,ack.l,button('Сохранить черновик',()=>run(async ok=>{if(!ack.i.checked||!bytes)throw Error('Выберите фото и подтвердите учебные данные');await rpc('crm_gallery_draft',{...f.data(),p_id:draftId,p_jpeg:bytes,p_synthetic:true});if(ok())await load(ok)})));
  for(const item of d.items??[]){const c=el('article',null,'gallery-editor'),edit=fields(item),img=el('img');img.className='gallery-preview';img.hidden=true;img.alt=item.alt;
