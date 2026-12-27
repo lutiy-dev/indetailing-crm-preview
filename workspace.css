@@ -36,8 +36,8 @@ html[data-theme=dark] #overviewPanel{--card:#252824;--line:#4e514a;--ink:#f5f3ef
  #workspaceLayout.nav-collapsed #workspaceNav button{justify-content:center;padding:9px}
  #workspaceLayout.nav-collapsed #workspaceNav .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  /* Index-tab effect, limited to section navigation, not controls. */
- #workspaceNav button[id^="tab"]{border-radius:12px 4px 4px 12px;border:1px solid var(--line,#d8cbb8);border-right:0;min-height:46px;width:100%;position:relative}
- #workspaceNav button[id^="tab"][aria-pressed=true]{margin-left:-6px;width:calc(100% + 6px);background:linear-gradient(105deg,#f1dfba 0%,#dfc49a 70%,#cdb083 100%);color:#32281d;border-color:#bfa77d;box-shadow:-2px 3px 8px #0002}
- html[data-theme=dark] #workspaceNav button[id^="tab"][aria-pressed=true]{color:#32281d;background:linear-gradient(105deg,#f1dfba 0%,#dfc49a 70%,#cdb083 100%);border-color:#bfa77d;box-shadow:-2px 3px 8px #0005}
+ #workspaceNav button[id^="tab"]{border-radius:4px 12px 12px 4px;border:1px solid var(--line,#d8cbb8);border-left:0;min-height:46px;width:100%;position:relative}
+ #workspaceNav button[id^="tab"][aria-pressed=true]{margin-right:-6px;width:calc(100% + 6px);background:linear-gradient(255deg,#f1dfba 0%,#dfc49a 70%,#cdb083 100%);color:#32281d;border-color:#bfa77d;box-shadow:2px 3px 8px #0002}
+ html[data-theme=dark] #workspaceNav button[id^="tab"][aria-pressed=true]{color:#32281d;background:linear-gradient(255deg,#f1dfba 0%,#dfc49a 70%,#cdb083 100%);border-color:#bfa77d;box-shadow:2px 3px 8px #0005}
  #workspaceNav button[id^="tab"]:focus-visible{outline-offset:2px}
 }
