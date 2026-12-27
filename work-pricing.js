@@ -1,13 +1,14 @@
 import {protectedPricing} from './tariffs-api.js?v=7';
 import {suggestWebsiteTariff} from './website-intake-contract.js?v=1';
+import {createSnapshotOrderApi,canonicalBridgeLead,labDistricts} from './snapshot-order-api.js?v=1';
 import {importCSV,exportCSV} from './catalogue-codec.js?v=7';
 /** Protected current-catalogue panel: do not mount until admin session confirmed.
  * root: dedicated element inside dashboard; crm: CrmClient; getLeads: async () => active lead array,
  * enhanceSelect: optional branded select enhancer; onError: optional auth/session reset callback.
  * Call dispose() BEFORE logout, switching to training or resetting dashboard.
  */
-export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanceSelect,onError=()=>{}}){
- const api=protectedPricing(crm), state={catalogue:null,version:0,preview:null,quote:null,operation:null,importOrigin:null};
+export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanceSelect,onOpenOperations=()=>{},onError=()=>{}}){
+ const bridgeApi=createSnapshotOrderApi(crm),api=protectedPricing(crm), state={catalogue:null,version:0,preview:null,quote:null,operation:null,importOrigin:null};
  let epoch=0,dead=false,busy=false;
  const el=(tag,txt,cls)=>{let n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n};
  const label=(title,node)=>{let l=el('label');l.append(document.createTextNode(title),node);return l};
@@ -87,17 +88,30 @@ export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanc
   const incoming=suggestWebsiteTariff(initialLead);if(incoming&&working.services.some(r=>r.id===incoming.tariff&&r.unit===incoming.unit)){service.value=incoming.tariff;if(incoming.quantity!==null)qty.value=String(incoming.quantity);}
   let costs={},detail=el('details');detail.append(el('summary','Прямые затраты и выплаты (пусто = неизвестно)'));
   for(let [key,title] of Object.entries(costTitles)){let n=number(null,0,1e9);n.placeholder='Неизвестно';costs[key]=n;detail.append(label(title,n));}
-  qbox.append(detail);
-  let resultBox=el('div'),historyBox=el('div'),lead=select([['','Выберите заявку']],'Заявка для фиксации сметы');let selectedLead=initialLead;let leadRows=initialLead?[initialLead]:[];if(initialLead&&!initialLead.archived_at){let o=el('option',String(initialLead.client_name??'Заявка')+' · '+initialLead.request_id.slice(0,8));o.value=initialLead.request_id;lead.append(o);lead.value=o.value;}let confirm=el('input');confirm.type='checkbox';let snapButton=button('Зафиксировать смету',()=>run(async t=>{
+  qbox.append(detail,button('Заполнить вымышленные затраты LAB',()=>{if(!canonicalBridgeLead(selectedLead)){say('Выберите вымышленную заявку LAB.');return;}const example={materialPerUnit:500,laborHoursPerUnit:0,laborRate:0,consumablesPerUnit:100,otherDirectPerUnit:20,transport:300,crewPayout:1000};for(const [k,v] of Object.entries(example))costs[k].value=String(v);invalidate();say('Учебный пример, не реальные расходы: проверьте значения и рассчитайте смету.');}));
+  let resultBox=el('div'),historyBox=el('div'),bridgeBox=el('div'),lead=select([['','Выберите заявку']],'Заявка для фиксации сметы');let selectedLead=initialLead;let leadRows=initialLead?[initialLead]:[];if(initialLead&&!initialLead.archived_at){let o=el('option',String(initialLead.client_name??'Заявка')+' · '+initialLead.request_id.slice(0,8));o.value=initialLead.request_id;lead.append(o);lead.value=o.value;}let confirm=el('input');confirm.type='checkbox';let snapButton=button('Зафиксировать смету',()=>run(async t=>{
     let q=state.quote;if(!q||q.result.quoteBlocked||!lead.value||!confirm.checked||q.leadId!==lead.value||!q.leadUpdatedAt)throw Error('Нужны полная смета, актуальная заявка и подтверждение');
     let key=JSON.stringify([lead.value,q.input,q.version,q.leadUpdatedAt]);
     if(state.operation&&state.operation.key!==key)throw Error('Есть незавершённая попытка. Проверьте прежнюю смету.');
     state.operation??={key,id:crypto.randomUUID()};
     let result=await api.snapshot(state.operation.id,lead.value,q.input,q.version,q.leadUpdatedAt,true);if(!active(t))return;
-    say('Смета сохранена в истории · '+result.snapshot_id);resultBox.append(el('p','Снимок: '+result.snapshot_id));confirm.checked=false;
+    say('Смета сохранена в истории · '+result.snapshot_id);resultBox.append(el('p','Снимок: '+result.snapshot_id));confirm.checked=false;showBridge(result.snapshot_id);
   }));
   snapButton.hidden=true;
-  const invalidate=()=>{state.quote=null;state.operation=null;resultBox.replaceChildren();snapButton.hidden=true;confirm.checked=false;};
+  function showBridge(snapshotId){
+    bridgeBox.replaceChildren();
+    if(!canonicalBridgeLead(selectedLead)){bridgeBox.append(el('p','Черновик доступен только для канонической вымышленной заявки LAB.','warning'));return;}
+    const sourceLead=selectedLead.request_id,box=el('section',null,'card'),district=select(labDistricts.map(d=>[d,d]),'Район LAB'),due=el('input'),flag=el('input');due.type='date';due.value=new Date(Date.now()+86400000).toISOString().slice(0,10);flag.type='checkbox';
+    box.append(el('h3','Создать заказ из зафиксированной сметы'),el('p','Цена, реальные поля сметы и выплата будут взяты из снимка. Создаётся только учебный черновик, не выезд. При необходимости создаётся учебная специализация.'),label('Район (только LAB)',district),label('Тестовый срок',due),label('Подтверждаю создание учебного заказа',flag),
+      button('Создать черновик заказа',()=>run(async t=>{
+        if(selectedLead?.request_id!==sourceLead)throw Error('Выберите исходную заявку снова');
+        const result=await bridgeApi.prepare(snapshotId,district.value,due.value,flag.checked);
+        if(!active(t))return;flag.checked=false;say('Заказ связан со сметой · '+result.order_id);
+        box.append(el('p','ID заказа: '+result.order_id+' · '+(result.replayed?'уже существует':'создан')),button('Открыть заказы и бригады',()=>onOpenOperations()));
+      })));
+    bridgeBox.append(box);enhanceSelect?.(district,'Район LAB','status');
+  }
+  const invalidate=()=>{state.quote=null;state.operation=null;resultBox.replaceChildren();bridgeBox.replaceChildren();snapButton.hidden=true;confirm.checked=false;};
   for(let n of [service,qty,complexity,urgency,discount,gross,...Object.values(costs)])n.addEventListener('change',()=>{
    if(state.operation){say('Предыдущая фиксация может быть уже сохранена. Проверьте историю заявки перед новым расчётом.');}invalidate();
   });
@@ -121,9 +135,9 @@ export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanc
   })),button('История смет заявки',()=>run(async t=>{
    if(!lead.value)throw Error('Выберите заявку');
    const history=await api.snapshots(lead.value);if(!active(t))return;historyBox.replaceChildren();
-   for(let h of history??[])historyBox.append(el('p',h.id+' · версия '+h.version+' · '+(h.result?.customer?.gross??'—')+' ₽ · '+h.created_at));
+   for(let h of history??[]){historyBox.append(el('p',h.id+' · версия '+h.version+' · '+(h.result?.customer?.gross??'—')+' ₽ · '+h.created_at));if(canonicalBridgeLead(selectedLead))historyBox.append(button('Заказ из этой сметы',()=>showBridge(h.id)));}
    if(!history?.length)historyBox.append(el('p','Зафиксированных смет пока нет.'));
-  })),historyBox,label('Подтверждаю фиксацию расчёта без оплаты или отправки клиенту',confirm),snapButton);
+  })),historyBox,label('Подтверждаю фиксацию расчёта без оплаты или отправки клиенту',confirm),snapButton,bridgeBox);
   body.append(qbox);
   if(enhanceSelect){enhanceSelect(service,'Услуга','service');enhanceSelect(lead,'Заявка','status');}
  }

@@ -1,3 +1,4 @@
+import {createSnapshotOrderApi} from './snapshot-order-api.js?v=1';
 /** Existing authoritative v05 RPC adapter. No demo data or credentials. */
 export function createOperationsApi(crm){
  if(typeof crm?.request!=='function')throw Error('CRM_REQUIRED');
@@ -31,7 +32,7 @@ export function permittedActions(o){
  return [];
 }
 export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=>{}}){
- const api=createOperationsApi(crm);let dead=false,epoch=0,busy=false,tab='orders',staff=[],crews=[],specs=[],offset=0;
+ const api=createOperationsApi(crm),bridgeApi=createSnapshotOrderApi(crm);let dead=false,epoch=0,busy=false,tab='orders',staff=[],crews=[],specs=[],offset=0;
  const filters={search:'',spec:'',district:'',from:'',to:''};
  const bar=el('nav',null,'ops-tabs'),status=el('p',null,'ops-caption');status.setAttribute('role','status');status.setAttribute('aria-live','polite');const body=el('section');
  root.replaceChildren(el('h2','Управление заказами · рабочий LAB'),el('p','Рабочие записи из базы. Пока разрешены только синтетические LAB-контакты; учебная база не используется.','ops-caption'),bar,status,body);
@@ -65,9 +66,10 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
   c.append(el('p',(stateNames[o.state]??o.state)+' · '+o.due_on+' · Приоритет '+o.priority,'ops-caption'),pairs([['Направление',labelSpec],['Район',o.district],['Бригада',crews.find(x=>x.id===o.crew_id)?.label??'Не назначена'],['ID',o.id]]));
   if(o.contact)c.append(detail('Контакт · только LAB',pairs([['Имя',o.contact.name],['Телефон',o.contact.phone],['Адрес',o.contact.address]])));
   let ul=el('ul');for(let line of o.lines??[])ul.append(el('li',line.label+' · '+fmt(line.qty)+' '+line.unit));c.append(ul);
-  if(o.finance)c.append(detail('Операционная смета (отдельна от рабочего прайса)',pairs([['Цена клиента с НДС',money(o.gross)],['План выплаты',money(o.plan_payout)],['Фиксированная выплата',money(o.contract_payout)],['Плановая прибыль',money(o.plan_profit)],['Факт оплаты без НДС',money(o.actual?.customer_paid_net)],['Факт выплаты',money(o.actual?.crew_paid)]])));
+  if(o.finance)c.append(detail(o.snapshot_link?'Смета из рабочего прайса · версия '+o.snapshot_link.version:'Операционная смета (предыдущий формат)',pairs([['Цена клиента с НДС',money(o.gross)],['План выплаты',money(o.plan_payout)],['Фиксированная выплата',money(o.contract_payout)],['Плановая прибыль',money(o.plan_profit)],['Факт оплаты без НДС',money(o.actual?.customer_paid_net)],['Факт выплаты',money(o.actual?.crew_paid)]])));
   if(o.report)c.append(el('p','Отчёт: '+o.report));
-  if(o.state==='DRAFT')c.append(el('p','Публикация операционной сметы пока отключена: нет подтверждённой связки с защищённой версией клиентского прайса.','ops-warning'));
+  if(o.state==='DRAFT'&&o.snapshot_link){let confirm=check();c.append(detail('Опубликовать из зафиксированной сметы',pairs([['Версия',o.snapshot_link.version],['Цена клиента',money(o.snapshot_link.gross)],['Базовая выплата бригаде',money(o.snapshot_link.base_payout)]]),label('Подтверждаю публикацию только учебного заказа',confirm),btn('Опубликовать заказ в LAB',()=>run(async t=>{if(!confirm.checked){say('Отметьте подтверждение.');return;}await bridgeApi.publish(o.id,true);if(active(t))await refresh(t)}))));}
+  else if(o.state==='DRAFT')c.append(el('p','Этот черновик не связан со сметой. Создайте новый заказ из зафиксированной сметы для публикации.','ops-warning'));
   let actions=permittedActions(o),row=el('div',null,'ops-actions');
   if(actions.includes('assign')){
    let eligible=crews.filter(x=>x.available&&x.specs?.includes(o.spec));
