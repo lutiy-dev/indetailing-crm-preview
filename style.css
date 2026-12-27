@@ -56,8 +56,8 @@ html[data-theme=light] dialog.lead{background:#fffaf4;color:#292420;border-color
 #leads{display:grid;gap:12px}
 article.lead-card{grid-template-columns:minmax(0,1fr);gap:10px;border:1px solid var(--line,#d8cbb8);border-radius:14px;padding:15px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 article.lead-card>*{min-width:0;max-width:100%}
-article.lead-card[data-attention=true]{border-color:#a34e49}
-html[data-theme=dark] article.lead-card[data-attention=true]{border-color:#b67d75}
+#leads article.lead-card[data-attention=true]{border-color:#a34e49}
+html[data-theme=dark] #leads article.lead-card[data-attention=true]{border-color:#b67d75}
 .lead-card-header{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .lead-title{min-width:0;flex:1}.lead-title h2{font-size:clamp(18px,4vw,23px);line-height:1.25;margin:7px 0}
 .lead-card h3{margin:0;font-size:15px;font-weight:600}.lead-meta{margin:0;font-size:12px}
