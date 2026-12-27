@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {planFilmCut,filmEstimate} from './film-cut.js';
+const p=(parts,extra={})=>planFilmCut({width:1000,length:10000,pricePerM2:1000,parts,margin:0,minOffcut:100,...extra});
+const check=r=>{const cells=[...r.placed,...r.offcuts];for(const a of cells){assert(a.x>=0&&a.y>=0&&a.x+a.w<=r.width&&a.y+a.h<=r.used);for(const b of cells){if(a===b)continue;assert(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y);}}assert(Math.abs(r.netM2+r.reusableM2+r.scrapM2-r.areaM2)<1e-10);assert(Math.abs(r.cutM2-r.netM2-r.allowanceM2)<1e-10);};
+test('two side by side',()=>{let r=p([{w:500,h:1000,count:2,rotate:false}]);assert.equal(r.used,1000);assert.equal(r.materialCost,1000);assert.equal(r.scrapM2,0);check(r)});
+test('rotation required',()=>{let r=p([{w:1200,h:750,count:1,rotate:true}]);assert(r.placed[0].rotated);assert.equal(r.used,1200);check(r)});
+test('orientation restricted',()=>assert.throws(()=>p([{w:1200,h:750,count:1,rotate:false}])));
+test('allowance and reusable offcut',()=>{let r=p([{w:480,h:980,count:1,rotate:false}],{margin:10});assert.equal(r.used,1000);assert.equal(r.reusableM2,.5);assert.equal(r.allowanceM2,.0296);assert.equal(r.remainingLength,9000);check(r)});
+test('trim plus small offcut',()=>{let r=p([{w:960,h:1000,count:1,rotate:false}]);assert.equal(r.scrapM2,.04);assert.equal(r.reusableM2,0);check(r)});
+test('material + additional reserve',()=>{let r=p([{w:480,h:980,count:1,rotate:false}],{margin:10});let e=filmEstimate(r,.1);assert.equal(e.expectedMaterial,1100);assert.equal(e.reserveCost,100);assert.equal(e.quantity,.4704);assert.equal(e.waste,.1)});
+test('finite roll limit',()=>assert.throws(()=>p([{w:1000,h:10000,count:2,rotate:false}])));
+test('blank price and invalid dimensions',()=>{assert.throws(()=>p([{w:0,h:100,count:1}],{}));assert.throws(()=>p([{w:100,h:100,count:1}],{pricePerM2:null}));assert.throws(()=>p([{w:100,h:100,count:201}]))});
+test('determinism and nonoverlap diverse fixtures',()=>{for(let n=1;n<40;n++){let parts=Array.from({length:5},(_,i)=>({w:100+(n*73+i*157)%600,h:100+(n*97+i*71)%800,count:2,rotate:i%2===0}));let a=p(parts,{margin:5}),b=p(parts,{margin:5});assert.deepEqual(a,b);check(a);}});
