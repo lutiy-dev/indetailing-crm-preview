@@ -98,3 +98,7 @@ article.lead-card .record-facts{margin:0;grid-template-columns:minmax(80px,auto)
 .lead-menu-content>.toolbar button{width:100%;text-align:left}
 .lead-menu-content>.toolbar small{font-size:11px;overflow-wrap:anywhere}
 #manualLead{margin:8px 0 14px;padding:8px 0}#manualLead :is(label,input,textarea,select,.crm-select){min-width:0;max-width:100%}
+#loginMessage{min-height:1.5em;margin:10px 0;color:#8e3829;font-weight:600;overflow-wrap:anywhere}
+html[data-theme=dark] #loginMessage{color:var(--gold)}
+#loginForm>button{width:100%;min-height:44px}
+#loginForm :is(input:not([type=checkbox]),label){max-width:100%;min-width:0}
