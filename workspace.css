@@ -1,0 +1,33 @@
+#overviewPanel{--card:#fffaf4;--line:#d8cbb8;--ink:#292420;--muted:#60564d;--gold:#765c37}
+html[data-theme=dark] #overviewPanel{--card:#252824;--line:#4e514a;--ink:#f5f3ef;--muted:#b9b8af;--gold:#dcc49e}
+.overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.overview-heading h2{margin:0}
+.overview-caption{font-size:.85rem;color:var(--muted)}
+.overview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.overview-metric{display:grid;gap:4px;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.overview-metric strong{font-size:clamp(24px,3vw,38px);color:var(--gold)}
+.overview-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.overview-section{background:var(--card);border-color:var(--line);padding:14px;min-width:0}.overview-section h3{margin:0 0 12px}
+.overview-task,.overview-event{padding:12px;border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow-wrap:anywhere}
+.overview-task p,.overview-event p{font-size:.85rem;margin:4px 0;color:var(--muted)}
+.overview-badge{font-size:.78rem;font-weight:700;color:var(--ink)}
+.overview-task[data-tone=overdue]{background:rgba(222,60,56,.30);border-color:#c35a51}
+.overview-task[data-tone=today]{background:rgba(222,68,56,.20)}
+.overview-task[data-tone=soon]{background:rgba(222,112,50,.15)}
+.overview-task[data-tone=upcoming]{background:rgba(207,159,66,.10)}
+.overview-task[data-tone=later]{background:rgba(83,132,156,.08)}
+.overview-task[data-tone=unknown]{background:transparent}
+.workspace-content{min-width:0}
+#workspaceNav .nav-icon{display:none}
+#workspaceNavToggle{display:none}
+@media(max-width:760px){.overview-grid{grid-template-columns:minmax(0,1fr)}.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1050px){
+ body:has(#dashboard:not([hidden])) main,body:has(#dashboard:not([hidden])) header,body:has(#dashboard:not([hidden])) footer{max-width:1560px}
+ #workspaceLayout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;align-items:start}
+ #workspaceNav{display:flex;flex-direction:column;gap:8px;margin:0;min-width:0;position:sticky;top:16px}
+ #workspaceNav button{display:flex;align-items:center;gap:10px;text-align:left;min-height:44px;min-width:0}
+ #workspaceNav .nav-icon{display:grid;place-items:center;font-size:18px;min-width:20px}
+ #workspaceNavToggle{display:flex}
+ #workspaceLayout.nav-collapsed{grid-template-columns:64px minmax(0,1fr)}
+ #workspaceLayout.nav-collapsed #workspaceNav button{justify-content:center;padding:9px}
+ #workspaceLayout.nav-collapsed #workspaceNav .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
