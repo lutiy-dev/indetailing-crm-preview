@@ -36,3 +36,5 @@ html[data-theme=light] #pricingPanel .warning{color:#8e3829}
 html[data-theme=light] dialog.lead{background:#fffaf4;color:#292420;border-color:#ad9f8b}
 
 #installCrm .install-arrow{vertical-align:-2px;display:inline-block}
+
+.film-layout{display:block;width:100%;height:auto;max-height:65vh;min-height:120px;border:1px solid currentColor;border-radius:8px;margin:12px 0}
