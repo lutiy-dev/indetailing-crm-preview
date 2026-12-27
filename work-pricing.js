@@ -1,3 +1,4 @@
+import {mountFilmCut} from './film-cut-ui.js?v=1';
 import {protectedPricing} from './tariffs-api.js?v=7';
 import {suggestWebsiteTariff} from './website-intake-contract.js?v=1';
 import {createSnapshotOrderApi,canonicalBridgeLead,labDistricts} from './snapshot-order-api.js?v=1';
@@ -86,9 +87,9 @@ export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanc
   let qty=number(null,.000001,1e6),complexity=number(1,1,100),urgency=number(1,1,100),discount=number(null,0,99),gross=number(null,0,1e12);
   for(let [title,n] of [['Услуга',service],['Объём',qty],['Сложность',complexity],['Срочность',urgency],['Скидка % (пусто = настройка)',discount],['Цена клиенту вручную ₽ (необязательно)',gross]])qbox.append(label(title,n));
   const incoming=suggestWebsiteTariff(initialLead);if(incoming&&working.services.some(r=>r.id===incoming.tariff&&r.unit===incoming.unit)){service.value=incoming.tariff;if(incoming.quantity!==null)qty.value=String(incoming.quantity);}
-  let costs={},detail=el('details');detail.append(el('summary','Прямые затраты и выплаты (пусто = неизвестно)'));
+  let appliedFilm=null;let costs={},detail=el('details');detail.append(el('summary','Прямые затраты и выплаты (пусто = неизвестно)'));
   for(let [key,title] of Object.entries(costTitles)){let n=number(null,0,1e9);n.placeholder='Неизвестно';costs[key]=n;detail.append(label(title,n));}
-  qbox.append(detail,button('Заполнить вымышленные затраты LAB',()=>{if(!canonicalBridgeLead(selectedLead)){say('Выберите вымышленную заявку LAB.');return;}const example={materialPerUnit:500,laborHoursPerUnit:0,laborRate:0,consumablesPerUnit:100,otherDirectPerUnit:20,transport:300,crewPayout:1000};for(const [k,v] of Object.entries(example))costs[k].value=String(v);invalidate();say('Учебный пример, не реальные расходы: проверьте значения и рассчитайте смету.');}));
+  qbox.append(detail,button('Заполнить вымышленные затраты LAB',()=>{if(!canonicalBridgeLead(selectedLead)){say('Выберите вымышленную заявку LAB.');return;}const example={materialPerUnit:500,laborHoursPerUnit:0,laborRate:0,consumablesPerUnit:100,otherDirectPerUnit:20,transport:300,crewPayout:1000};for(const [k,v] of Object.entries(example))if(k!=='materialPerUnit'||!appliedFilm)costs[k].value=String(v);invalidate();say('Учебный пример, не реальные расходы: проверьте значения и рассчитайте смету.');}));
   let resultBox=el('div'),historyBox=el('div'),bridgeBox=el('div'),lead=select([['','Выберите заявку']],'Заявка для фиксации сметы');let selectedLead=initialLead;let leadRows=initialLead?[initialLead]:[];if(initialLead&&!initialLead.archived_at){let o=el('option',String(initialLead.client_name??'Заявка')+' · '+initialLead.request_id.slice(0,8));o.value=initialLead.request_id;lead.append(o);lead.value=o.value;}let confirm=el('input');confirm.type='checkbox';let snapButton=button('Зафиксировать смету',()=>run(async t=>{
     let q=state.quote;if(!q||q.result.quoteBlocked||!lead.value||!confirm.checked||q.leadId!==lead.value||!q.leadUpdatedAt)throw Error('Нужны полная смета, актуальная заявка и подтверждение');
     let key=JSON.stringify([lead.value,q.input,q.version,q.leadUpdatedAt]);
@@ -112,22 +113,36 @@ export function mountProtectedPricing({root,crm,getLeads,initialLead=null,enhanc
     bridgeBox.append(box);enhanceSelect?.(district,'Район LAB','status');
   }
   const invalidate=()=>{state.quote=null;state.operation=null;resultBox.replaceChildren();bridgeBox.replaceChildren();snapButton.hidden=true;confirm.checked=false;};
+  const clearFilm=()=>{if(appliedFilm){appliedFilm=null;costs.materialPerUnit.value='';invalidate();say('После изменения исходных данных повторно перенесите раскрой или введите материал вручную.')}};
+  const filmBlock=el('details',null,'card');
+  const filmPanel=mountFilmCut({root:filmBlock,readLead:()=>selectedLead,reserve:Number(working.settings.waste),onStale:clearFilm,onApply:(plan,e)=>{
+    const row=working.services.find(x=>x.id===service.value);
+    if(!canonicalBridgeLead(selectedLead)||selectedLead.archived_at)throw Error('Выберите активную вымышленную заявку LAB.');
+    if(row?.unit!=='м²'||! /^(ST|GL|FM|WN)-/.test(row.id))throw Error('Выберите тариф оклейки плёнкой за м².');
+    appliedFilm={...e,leadId:selectedLead.request_id,serviceId:service.value};
+    qty.value=String(e.quantity);costs.materialPerUnit.value=String(e.materialPerUnit);detail.open=true;invalidate();say('Раскрой → смета: '+e.quantity+' м²; материал с дополнительным резервом '+e.expectedMaterial+' ₽. Заполните остальные затраты.');
+  }});
+  qbox.append(filmBlock);
+  for(const n of [service,qty])n.addEventListener('input',clearFilm);
+  costs.materialPerUnit.addEventListener('input',()=>{if(appliedFilm){appliedFilm=null;invalidate();say('Материал изменён вручную. Раскрой больше не связан со сметой.');}});
   for(let n of [service,qty,complexity,urgency,discount,gross,...Object.values(costs)])n.addEventListener('change',()=>{
    if(state.operation){say('Предыдущая фиксация может быть уже сохранена. Проверьте историю заявки перед новым расчётом.');}invalidate();
   });
-  lead.addEventListener('change',()=>{selectedLead=leadRows.find(x=>x.request_id===lead.value)??null;historyBox.replaceChildren();if(state.operation)say('Смена заявки: проверьте историю предыдущей фиксации.');invalidate();});
+  lead.addEventListener('change',()=>{filmPanel.reset();selectedLead=leadRows.find(x=>x.request_id===lead.value)??null;historyBox.replaceChildren();if(state.operation)say('Смена заявки: проверьте историю предыдущей фиксации.');invalidate();});
   let quoteButton=button('Рассчитать на сервере',()=>run(async t=>{
     if(!service.value)throw Error('Выберите услугу');
     let input={serviceId:service.value,quantity:readN(qty),complexity:readN(complexity),urgency:readN(urgency),costs:Object.fromEntries(Object.entries(costs).map(([k,n])=>[k,readN(n)]))};
     if(input.quantity===null)throw Error('Укажите объём работ');
+    if(appliedFilm){if(appliedFilm.leadId!==selectedLead?.request_id||appliedFilm.serviceId!==service.value||appliedFilm.quantity!==input.quantity||appliedFilm.materialPerUnit!==input.costs.materialPerUnit)throw Error('Перенесите актуальный раскрой заново');input.costs.waste=appliedFilm.waste;}
     const dv=readN(discount),gv=readN(gross);if(dv!==null)input.discount=dv/100;if(gv!==null)input.customerGross=gv;
     const r=await api.quote(input,state.version);if(!active(t))return;
+    if(appliedFilm&&r.economics.material!=null&&Math.abs(Number(r.economics.material)-appliedFilm.expectedMaterial)>.005)throw Error('Материальная стоимость сервера не совпала с раскроем');
     state.quote={input,result:r,version:state.version,leadId:selectedLead?.request_id??null,leadUpdatedAt:selectedLead?.updated_at??null};state.operation=null;resultBox.replaceChildren();
-    for(let [title,val] of [['Цена с НДС',r.customer.gross],['Цена без НДС',r.customer.net],['НДС',r.customer.vat],['Затраты',r.economics.fullCost],['Бригада',r.economics.crewPayout],['Прибыль',r.economics.profit]])resultBox.append(el('p',title+': '+(val==null?'Неизвестно':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(val))));
+    for(let [title,val] of [['Цена с НДС',r.customer.gross],['Цена без НДС',r.customer.net],['НДС',r.customer.vat],['Материалы (с резервом)',r.economics.material],['Затраты',r.economics.fullCost],['Бригада',r.economics.crewPayout],['Прибыль',r.economics.profit]])resultBox.append(el('p',title+': '+(val==null?'Неизвестно':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(val))));
     if(r.quoteBlocked)resultBox.append(el('p','Нельзя фиксировать: отсутствуют затраты или цена ниже допустимой границы. '+r.economics.missing.map(k=>costTitles[k]??k).join(', '),'warning'));
     snapButton.hidden=r.quoteBlocked||!state.quote.leadUpdatedAt;
   }));
-  qbox.append(button('Взять площадь из заявки (м²)',()=>{let row=working.services.find(x=>x.id===service.value);const area=Number(selectedLead?.length_cm)*Number(selectedLead?.width_cm)/10000;if(row?.unit!=='м²'||!Number.isFinite(area)||area<=0){say('Выберите тариф за м² и заявку с обоими размерами');return}qty.value=String(Math.round(area*1000000)/1000000);invalidate();say('Площадь перенесена: '+qty.value+' м². Проверьте объём перед расчётом.')}),quoteButton,resultBox,label('Активная заявка',lead),button('Загрузить заявки',()=>run(async t=>{
+  qbox.append(button('Взять площадь из заявки (м²)',()=>{let row=working.services.find(x=>x.id===service.value);const area=Number(selectedLead?.length_cm)*Number(selectedLead?.width_cm)/10000;if(row?.unit!=='м²'||!Number.isFinite(area)||area<=0){say('Выберите тариф за м² и заявку с обоими размерами');return}clearFilm();qty.value=String(Math.round(area*1000000)/1000000);invalidate();say('Площадь перенесена: '+qty.value+' м². Проверьте объём перед расчётом.')}),quoteButton,resultBox,label('Активная заявка',lead),button('Загрузить заявки',()=>run(async t=>{
    let rows=await getLeads();if(!active(t))return;leadRows=rows??[];const previous=lead.value;
    lead.replaceChildren();let blank=el('option','Выберите заявку');blank.value='';lead.append(blank);
    for(let x of rows??[]){if(x.archived_at||!x.request_id)continue;let o=el('option',String(x.client_name??'Заявка')+' · '+x.request_id.slice(0,8));o.value=x.request_id;lead.append(o);}
