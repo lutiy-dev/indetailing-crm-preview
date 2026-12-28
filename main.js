@@ -1,5 +1,5 @@
 import {mountPartners} from './partners-ui.js?v=1';
-import {mountMultiFlow} from './multi-flow-ui.js?v=3';
+import {mountMultiFlow} from './multi-flow-ui.js?v=4';
 import {mountOverview} from './overview.js?v=2';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
 import {mountGallery} from './gallery.js?v=9';
@@ -11,7 +11,7 @@ import {connectProfiles} from './profile.js?v=8';
 import {archiveFilter} from './cards.js?v=7';
 import {mountProtectedPricing} from './work-pricing.js?v=12';
 import {mountWebsiteIntake} from './website-intake.js?v=2';
-import {renderLeadCards} from './lead-card-ui.js?v=2';
+import {renderLeadCards} from './lead-card-ui.js?v=3';
 import {protectedPricing} from './tariffs-api.js?v=7';
 import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=8';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
 let sessionStore;try{sessionStore=window.sessionStorage}catch{}
