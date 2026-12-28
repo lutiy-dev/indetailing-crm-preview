@@ -3,7 +3,7 @@ import {mountMultiFlow} from './multi-flow-ui.js?v=4';
 import {mountOverview} from './overview.js?v=3';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
 import {mountGallery} from './gallery.js?v=9';
-import {mountWorkOperations} from './work-operations.js?v=11';
+import {mountWorkOperations} from './work-operations.js?v=12';
 import {buildPhotoPanel,createByteaAdapter,isCanonicalSynthetic} from './photos-bytea.js?v=8';
 import {leadSearchParams,paging} from './lead-search.js?v=8';
 import {createRenderGate} from './session-render-gate.js?v=7';
@@ -73,4 +73,5 @@ workspaceToggle.onclick=()=>{const value=!workspaceLayout.classList.contains('na
 for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggle)')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
 
 $('workspaceLogout').onclick=()=>$('logout').click();
+
 
