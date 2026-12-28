@@ -17,12 +17,13 @@ export function deadlineModel(rows,today=day()){
 export async function loadOverview(crm,active=()=>true,today=day()){
  const requireActive=()=>{if(!active())throw Error('CLOSED')};
  requireActive();const auth=await crm.request(rpc+'crm_v05_call','POST',{action:'session',p:{}});requireActive();if(auth?.role!=='admin'||auth.lab!==true)throw Error('DENIED');
- const [stats,feed]=await Promise.all([crm.request(rpc+'crm_management_analytics','POST',{}),crm.request('/rest/v1/crm_activity?select=event_id,occurred_at,action,request_id,from_status,to_status&order=event_id.desc&limit=8','GET')]);requireActive();
+ const [stats,feed,finance]=await Promise.all([crm.request(rpc+'crm_management_analytics','POST',{}),crm.request('/rest/v1/crm_activity?select=event_id,occurred_at,action,request_id,from_status,to_status&order=event_id.desc&limit=8','GET'),crm.request(rpc+'crm_finance_overview','POST',{})]);requireActive();
  if(stats?.kind!=='working_lab'||!Array.isArray(feed))throw Error('INVALID_OVERVIEW');
  const rows=[],seen=new Set();let complete=false;
  for(let offset=0;offset<500;offset+=100){requireActive();const page=await crm.request(rpc+'crm_v05_call','POST',{action:'order.list',p:{limit:100,offset}});requireActive();if(!Array.isArray(page)||page.length>100)throw Error('INVALID_ORDERS');for(const row of page){if(!row||typeof row.id!=='string'||seen.has(row.id))throw Error('INVALID_ORDER_PAGE');seen.add(row.id);rows.push(row)}if(page.length<100){complete=true;break}}
- const activeCount=safeCount(stats.counts?.active),quoted=safeCount(stats.preliminary_quotes?.active_requests_with_snapshot);if(activeCount===null||quoted===null||quoted>activeCount)throw Error('INVALID_COUNTS');
- return {active:activeCount,quoted,orders:deadlineModel(rows,today),complete,events:feed.slice(0,8).map(e=>({action:events[e.action]??'Событие журнала',at:String(e.occurred_at??''),requestId:String(e.request_id??'').slice(0,8)}))};
+ const activeCount=safeCount(stats.counts?.active),quoted=safeCount(finance?.activeQuoted);if(activeCount===null||quoted===null||quoted>activeCount)throw Error('INVALID_COUNTS');
+ for(const key of ['cashInMinor','cashOutMinor','cashNetMinor','receivableMinor','payableMinor','operatingResultMinor'])if(!Number.isSafeInteger(finance?.[key]))throw Error('INVALID_FINANCE_OVERVIEW');
+ return {active:activeCount,quoted,finance,orders:deadlineModel(rows,today),complete,events:feed.slice(0,8).map(e=>({action:events[e.action]??'Событие журнала',at:String(e.occurred_at??''),requestId:String(e.request_id??'').slice(0,8)}))};
 }
 const make=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n};
 const button=(text,fn)=>{const b=make('button',text,'secondary');b.type='button';b.onclick=fn;return b};
@@ -32,7 +33,8 @@ export function mountOverview({root,crm,onOpen=()=>{},onError=()=>{}}){
  const refresh=button('Обновить',()=>load());heading.append(make('h2','Обзор'),refresh);root.replaceChildren(heading,status,body);
  function metric(title,value,target){const b=button('',()=>onOpen(target));b.className='overview-metric';b.append(make('span',title),make('strong',String(value)));return b}
  async function load(){const token=++epoch,active=()=>!dead&&token===epoch;refresh.disabled=true;status.textContent='Загрузка рабочего LAB…';body.replaceChildren();try{
-   const m=await loadOverview(crm,active);if(!active())return;const cards=make('div',null,'overview-metrics');cards.append(metric('Активные заявки',m.active,'leads'),metric('Заявки со сметой',m.quoted,'pricing'),metric(m.complete?'Открытые заказы':'Открытые заказы (часть списка)',m.orders.length,'operations'));
+   const m=await loadOverview(crm,active);if(!active())return;const cards=make('div',null,'overview-metrics');cards.append(metric('Активные заявки',m.active,'leads'),metric('Заявки со сметой',m.quoted,'finance'),metric(m.complete?'Открытые заказы':'Открытые заказы (часть списка)',m.orders.length,'operations'));
+   const cash=make('div',null,'overview-metrics'),rub=n=>n==null?'Нет закрытых заказов':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(n/100);for(const [label,key] of [['Поступления','cashInMinor'],['Денежные расходы','cashOutMinor'],['Денежный поток','cashNetMinor'],['К получению','receivableMinor'],['К выплате','payableMinor'],['Прибыль закрытых заказов','closedOrderProfitMinor']])cash.append(metric(label,rub(m.finance[key]),'finance'));
    const grid=make('div',null,'overview-grid'),tasks=make('section',null,'overview-section'),feed=make('section',null,'overview-section');
    tasks.append(make('h3','Сроки и задачи'),make('p','Чем ближе срок, тем теплее карточка. Сроки по Москве.','overview-caption'));
    if(!m.complete)tasks.append(make('p','Показаны загруженные первые 500 записей. Полный список в заказах.','overview-caption'));
@@ -42,7 +44,8 @@ export function mountOverview({root,crm,onOpen=()=>{},onError=()=>{}}){
    feed.append(make('h3','Последние события'));
    if(!m.events.length)feed.append(make('p','Пока нет событий.'));
    for(const e of m.events){const item=make('article',null,'overview-event'),t=new Date(e.at);item.append(make('strong',e.action),make('p',(Number.isFinite(t.getTime())?t.toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Дата не указана')+(e.requestId?' · Заявка '+e.requestId:'')));feed.append(item)}
-   feed.append(button('Журнал действий',()=>onOpen('activity')));grid.append(tasks,feed);body.replaceChildren(cards,grid,make('p','Оплаты пока не подключены к этому обзору. Смета не равна поступлению денег.','overview-caption'));status.textContent='Рабочий LAB · обновлено '+new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
+   feed.append(button('Журнал действий',()=>onOpen('activity')));grid.append(tasks,feed);body.replaceChildren(cards,make('h3','Финансы · фактические записи'),cash,make('p','Учтённый денежный поток нового журнала, не остаток банковского счёта. Смета не равна оплате. Общие расходы и закупки учитываются отдельно.','overview-caption'),grid);status.textContent='Рабочий LAB · обновлено '+new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
   }catch(e){if(active()){body.replaceChildren();status.textContent='Не удалось загрузить обзор. Повторите обновление.';onError(e)}}finally{if(active())refresh.disabled=false}}
  load();return {dispose(){dead=true;epoch++;root.replaceChildren()}};
 }
+
