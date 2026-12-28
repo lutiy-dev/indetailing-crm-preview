@@ -3,7 +3,7 @@ import {mountMultiFlow} from './multi-flow-ui.js?v=4';
 import {mountOverview} from './overview.js?v=3';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
 import {mountGallery} from './gallery.js?v=9';
-import {mountWorkOperations} from './work-operations.js?v=13';
+import {mountWorkOperations} from './work-operations.js?v=14';
 import {buildPhotoPanel,createByteaAdapter,isCanonicalSynthetic} from './photos-bytea.js?v=8';
 import {leadSearchParams,paging} from './lead-search.js?v=8';
 import {createRenderGate} from './session-render-gate.js?v=7';
@@ -13,14 +13,14 @@ import {mountProtectedPricing} from './work-pricing.js?v=12';
 import {mountWebsiteIntake} from './website-intake.js?v=2';
 import {renderLeadCards} from './lead-card-ui.js?v=3';
 import {protectedPricing} from './tariffs-api.js?v=7';
-import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=8';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
+import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=9';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
 let sessionStore;try{sessionStore=window.sessionStorage}catch{}
 const $=id=>document.getElementById(id),crm=new CrmClient(config,undefined,sessionStore),msg=t=>{const login=$('dashboard').hidden;$('loginMessage').textContent=login?t:'';$('message').textContent=login?'':t};let records=[],pendingId=null,view='overview';
 let priceMount=null,initialLead=null,auxMount=null,photoPanels=[],offset=0,pageInfo=null,query={text:'',from:'',to:''};const renderGate=createRenderGate(()=>crm.token,()=>view);
 function disposePhotos(){for(const panel of photoPanels)panel.dispose();photoPanels=[]}
 function disposeAux(){auxMount?.dispose();auxMount=null;disposePhotos();resetPicker()}
 function disposePrice(){priceMount?.dispose();priceMount=null;resetPicker()}
-function scopedCrm(active){return {request:(...args)=>{if(!active())return Promise.reject(Error('Раздел закрыт'));return crm.request(...args)}}}
+function scopedCrm(active){return {request:(...args)=>{if(!active())return Promise.reject(Error('Раздел закрыт'));return crm.request(...args)},photoBlob:(...args)=>{if(!active())return Promise.reject(Error('Раздел закрыт'));return crm.photoBlob(...args)}}}
 function scopedError(active){return e=>{if(!crm.token&&!$('dashboard').hidden){reset();return}if(!active())return;msg(e.message);if(!crm.token||e.status===403)reset()}}
 
 const profiles=connectProfiles(document,{onChange:mode=>{renderGate.invalidate();if(mode==='training'){disposePrice();disposeAux();showPanel('overview');records=[];$('leads').replaceChildren();$('customers').replaceChildren();$('activity').replaceChildren()}else if(crm.token){refresh().catch(e=>{msg(e.message);if(!crm.token)reset()})}}});
@@ -73,6 +73,7 @@ workspaceToggle.onclick=()=>{const value=!workspaceLayout.classList.contains('na
 for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggle)')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
 
 $('workspaceLogout').onclick=()=>$('logout').click();
+
 
 
 

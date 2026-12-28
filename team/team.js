@@ -1,4 +1,5 @@
-import {CrmClient} from '../api.js?v=8';
+import {photoPanel} from '../photo-reports.js?v=1';
+import {CrmClient} from '../api.js?v=9';
 import {config} from '../config.js';
 const roles={dispatcher:'Диспетчер',brigadier:'Бригадир',employee:'Сотрудник'};
 const states={DRAFT:'Черновик',AVAILABLE:'Доступен',RESERVED:'В резерве',ASSIGNED:'Назначен',IN_PROGRESS:'В работе',REPORT:'Ожидает приёмки',COMPLETE:'Завершён',CANCELLED:'Отменён'};
@@ -27,7 +28,7 @@ export function mountTeam(){let storage;try{storage=namespacedStorage(sessionSto
  }
  const taskStates={ASSIGNED:'Назначена',IN_PROGRESS:'В работе',REPORTED:'На приёмке',ACCEPTED:'Принята',CANCELLED:'Отменена'};
  function taskAct(action,p){return run(async active=>{await crm.team(action,p);if(active())await load(active)})}
- function taskCard(t,personal){const card=E('article',null,'card');card.append(E('h3',t.label),E('p',(taskStates[t.state]??t.state)+' · '+t.progress+'%','badge'),E('p',t.order_summary+' · '+t.district+' · срок '+t.due_on),E('p',t.instructions));if(!personal)card.append(E('p','Исполнитель: '+t.employee));if(t.report)card.append(E('p','Отчёт: '+t.report));
+ function taskCard(t,personal){const card=E('article',null,'card');card.append(E('h3',t.label),E('p',(taskStates[t.state]??t.state)+' · '+t.progress+'%','badge'),E('p',t.order_summary+' · '+t.district+' · срок '+t.due_on),E('p',t.instructions));if(!personal)card.append(E('p','Исполнитель: '+t.employee));if(t.report)card.append(E('p','Отчёт: '+t.report));card.append(photoPanel({crm,scope:{order_id:t.order_id,task_id:t.id},canUpload:personal&&t.order_state==='IN_PROGRESS'&&['ASSIGNED','IN_PROGRESS'].includes(t.state)}));
   if(personal&&t.order_state==='ASSIGNED'&&t.state==='ASSIGNED')card.append(E('p','Работа начнётся после запуска заказа бригадиром.','muted'));
   if(personal&&t.order_state==='IN_PROGRESS'&&['ASSIGNED','IN_PROGRESS'].includes(t.state)){const n=E('input');n.type='number';n.min=t.progress;n.max=100;n.value=t.progress;const report=E('textarea');report.maxLength=1500;report.value=t.report||'';card.append(L('Готовность, %',n),L('Комментарий / отчёт',report),B('Сохранить',()=>{const v=Number(n.value);if(!Number.isInteger(v)||v<t.progress||v>100||v===100&&!report.value.trim()){say('Проверьте процент и отчёт о завершении.',true);return}taskAct('task.progress',{id:t.id,progress:v,report:report.value.trim()})},'primary'))}
   if(!personal&&crm.role==='brigadier'&&['ASSIGNED','IN_PROGRESS','REPORTED'].includes(t.state)){if(t.state==='REPORTED')card.append(B('Принять задачу',()=>taskAct('task.accept',{id:t.id}),'primary'));card.append(B('Отменить задачу',()=>{if(window.confirm('Отменить эту личную задачу?'))taskAct('task.cancel',{id:t.id})}))}return card
@@ -52,10 +53,11 @@ export function mountTeam(){let storage;try{storage=namespacedStorage(sessionSto
  if(o.state==='IN_PROGRESS'){const t=E('textarea');t.maxLength=1500;card.append(L('Отчёт о выполнении',t),B('Передать на приёмку',()=>{if(!t.value.trim()){say('Введите отчёт',true);return}act(o,'order.report',{report:t.value.trim()})},'primary'))}
  if(o.state==='REPORT'&&!own)row.append(B('Принять работу',()=>act(o,'order.complete',{}),'primary'));
  if(!own&&!['COMPLETE','CANCELLED'].includes(o.state))card.append(reasonAction(o,'order.cancel','Отменить заказ'));
- card.append(row);if(!own||o.crew_id===crm.crewId)card.append(taskPanel(o));root.append(card)}
+ card.append(row);if(!own||o.crew_id===crm.crewId){card.append(photoPanel({crm,scope:{order_id:o.id},canUpload:own&&o.state==='IN_PROGRESS'}));card.append(taskPanel(o))}root.append(card)}
  $('prev').disabled=offset===0;$('next').disabled=orders.length<50;$('page').textContent='Страница '+(offset/50+1)}
  $('form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);run(async()=>{await crm.signIn(String(f.get('email')).trim(),String(f.get('password')),f.get('remember')==='on');form.reset();await open()})};
  $('logout').onclick=()=>run(async()=>{try{await crm.signOut()}finally{clear();say('Вы вышли')}});$('refresh').onclick=()=>run(load);$('find').onclick=()=>{search=$('search').value.trim().slice(0,120);offset=0;run(load)};$('prev').onclick=()=>{offset=Math.max(0,offset-50);run(load)};$('next').onclick=()=>{offset+=50;run(load)};
  run(async()=>{if(await crm.restore())await open()});return crm}
 if(typeof document!=='undefined')mountTeam();
+
 
