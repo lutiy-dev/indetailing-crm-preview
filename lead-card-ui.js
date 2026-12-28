@@ -1,3 +1,4 @@
+import {paymentBadge} from './payments-ui.js?v=1';
 import {recordFacts,previewLeadPrice} from './records.js?v=5';
 import {suggestWebsiteTariff} from './website-intake-contract.js?v=1';
 import {buildCardActions} from './cards.js?v=7';
@@ -30,7 +31,7 @@ export function renderLeadCards({root,visible,active,services,statuses,crm,enhan
    const amount=txt('strong','По смете'),label=txt('span','Нужно уточнить'),note=txt('p','Предварительный расчёт не отправляется клиенту.');
    label.className='lead-price-badge';label.setAttribute('role','status');
    const quote=txt('button','Рассчитать смету');quote.type='button';quote.onclick=()=>onQuote(r);
-   price.append(amount,label,note,quote);card.append(price);
+   price.append(amount,label,note,quote);card.append(price);if(r.quote_summary?.payment_status)price.append(paymentBadge(r.quote_summary.payment_status));
    if(r.quote_summary?.order_state){const labels={DRAFT:'Черновик заказа',AVAILABLE:'Ожидает бригаду',RESERVED:'Зарезервирован',ASSIGNED:'Бригада назначена',IN_PROGRESS:'Выполняется',REPORT:'Ожидает приёмки',COMPLETE:'Работы завершены',CANCELLED:'Заказ отменён'},finance={OPEN:'финансы открыты',BALANCE_DUE:'есть остаток расчётов',SETTLED:'расчёты закрыты'};card.append(txt('p','Заказ: '+(labels[r.quote_summary.order_state]??r.quote_summary.order_state)+(finance[r.quote_summary.financial_state]?' · '+finance[r.quote_summary.financial_state]:'')));}
    if(r.quote_summary?.gross!=null){
     amount.textContent=currency(r.quote_summary.gross);
