@@ -22,3 +22,57 @@ export class Activation {
     try{await this.call('/logout','POST',undefined,this.session.access);}catch{}finally{this.session=null;}
   }
 }
+
+// Supabase's native recovery email opens this page with an ephemeral session in the URL fragment.
+// No storage, refresh tokens, service keys, or third-party requests are used.
+export function readRecoveryFragment(hash){
+  if(!hash||hash==='#')return null;
+  const p=new URLSearchParams(hash.replace(/^#/,''));
+  if(p.has('error')||p.has('error_code'))throw Error('Ссылка недействительна или истекла. Запросите новое письмо.');
+  const fields=['type','access_token','token_type','expires_in'];
+  if(fields.some(k=>p.getAll(k).length!==1)||p.get('type')!=='recovery'||p.get('token_type').toLowerCase()!=='bearer')throw Error('Это не ссылка восстановления. Запросите новое письмо.');
+  const access=p.get('access_token'),ttl=Number(p.get('expires_in'));
+  if(access.length>16384||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(access)||!Number.isFinite(ttl)||ttl<=0)throw Error('Ссылка недействительна или истекла. Запросите новое письмо.');
+  return {access};
+}
+
+export class LinkRecovery{
+  #access;#identity=null;#busy=false;#api;
+  constructor(config,access,fetcher){
+    this.#api=new Activation(config,fetcher,'recovery');
+    this.#access=access;
+  }
+  async identify(){
+    if(!this.#access||this.#busy)throw Error('Ссылка недоступна. Запросите новое письмо.');
+    this.#busy=true;
+    try{
+      const r=await this.#api.call('/user','GET',undefined,this.#access);
+      if(!r.ok)throw Error('Ссылка недействительна или истекла. Запросите новое письмо.');
+      const u=await this.#api.json(r);
+      if(!u?.id||!u.email_confirmed_at||!/^\S+@\S+\.\S+$/.test(u.email??''))throw Error('Не удалось подтвердить учётную запись.');
+      this.#identity={id:u.id,email:u.email.toLowerCase()};
+      return u.email;
+    }catch{this.#access=null;this.#identity=null;throw Error('Не удалось подтвердить свежую ссылку. Запросите новое письмо.');}
+    finally{this.#busy=false;}
+  }
+  async setPassword(password,repeat){
+    if(!this.#access||!this.#identity||this.#busy)throw Error('Ссылка недоступна. Запросите новое письмо.');
+    if(typeof password!=='string'||password!==repeat||password.length<12||new TextEncoder().encode(password).length>72)throw Error('Пароли должны совпадать: от 12 символов, до 72 байт.');
+    this.#busy=true;
+    let r;
+    try{
+      try{r=await this.#api.call('/user','PUT',{password},this.#access);}
+      catch{this.#access=null;this.#identity=null;throw Error('Связь прервана. Попробуйте войти с новым паролем; если не получится, запросите новое письмо.');}
+      if(!r.ok){
+        if(r.status===400||r.status===422)throw Error('Сервер отклонил пароль. Укажите другой пароль.');
+        this.#access=null;this.#identity=null;throw Error('Не удалось подтвердить смену пароля. Запросите новое письмо.');
+      }
+      let u;
+      try{const data=await this.#api.json(r);u=data?.user??data;}
+      catch{this.#access=null;this.#identity=null;throw Error('Ответ прерван. Попробуйте войти с новым паролем.');}
+      if(u?.id!==this.#identity.id||u.email?.toLowerCase()!==this.#identity.email){this.#access=null;this.#identity=null;throw Error('Не удалось подтвердить смену пароля. Попробуйте войти с новым паролем.');}
+      try{await this.#api.call('/logout?scope=local','POST',undefined,this.#access);}catch{}
+      finally{this.#access=null;this.#identity=null;}
+    }finally{this.#busy=false;}
+  }
+}
