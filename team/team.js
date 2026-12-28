@@ -1,5 +1,6 @@
+import {mountAccountProfile} from '../account-profile.js?v=1';
 import {photoPanel} from '../photo-reports.js?v=1';
-import {CrmClient} from '../api.js?v=9';
+import {CrmClient} from '../api.js?v=10';
 import {config} from '../config.js';
 const roles={dispatcher:'Диспетчер',brigadier:'Бригадир',employee:'Сотрудник'};
 const states={DRAFT:'Черновик',AVAILABLE:'Доступен',RESERVED:'В резерве',ASSIGNED:'Назначен',IN_PROGRESS:'В работе',REPORT:'Ожидает приёмки',COMPLETE:'Завершён',CANCELLED:'Отменён'};
@@ -57,6 +58,7 @@ export function mountTeam(){let storage;try{storage=namespacedStorage(sessionSto
  $('prev').disabled=offset===0;$('next').disabled=orders.length<50;$('page').textContent='Страница '+(offset/50+1)}
  $('form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);run(async()=>{await crm.signIn(String(f.get('email')).trim(),String(f.get('password')),f.get('remember')==='on');form.reset();await open()})};
  $('logout').onclick=()=>run(async()=>{try{await crm.signOut()}finally{clear();say('Вы вышли')}});$('refresh').onclick=()=>run(load);$('find').onclick=()=>{search=$('search').value.trim().slice(0,120);offset=0;run(load)};$('prev').onclick=()=>{offset=Math.max(0,offset-50);run(load)};$('next').onclick=()=>{offset+=50;run(load)};
+ mountAccountProfile({button:$('accountProfile'),crm,onExit:message=>{clear();say(message);}});
  run(async()=>{if(await crm.restore())await open()});return crm}
 if(typeof document!=='undefined')mountTeam();
 

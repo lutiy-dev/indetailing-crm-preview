@@ -1,3 +1,4 @@
+import {mountAccountProfile} from './account-profile.js?v=1';
 import {mountPartners} from './partners-ui.js?v=1';
 import {mountMultiFlow} from './multi-flow-ui.js?v=4';
 import {mountOverview} from './overview.js?v=3';
@@ -13,7 +14,7 @@ import {mountProtectedPricing} from './work-pricing.js?v=12';
 import {mountWebsiteIntake} from './website-intake.js?v=2';
 import {renderLeadCards} from './lead-card-ui.js?v=3';
 import {protectedPricing} from './tariffs-api.js?v=7';
-import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=9';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
+import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=10';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
 let sessionStore;try{sessionStore=window.sessionStorage}catch{}
 const $=id=>document.getElementById(id),crm=new CrmClient(config,undefined,sessionStore),msg=t=>{const login=$('dashboard').hidden;$('loginMessage').textContent=login?t:'';$('message').textContent=login?'':t};let records=[],pendingId=null,view='overview';
 let priceMount=null,initialLead=null,auxMount=null,photoPanels=[],offset=0,pageInfo=null,query={text:'',from:'',to:''};const renderGate=createRenderGate(()=>crm.token,()=>view);
@@ -73,6 +74,7 @@ workspaceToggle.onclick=()=>{const value=!workspaceLayout.classList.contains('na
 for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggle)')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
 
 $('workspaceLogout').onclick=()=>$('logout').click();
+mountAccountProfile({button:$('accountProfile'),crm,onExit:message=>{reset();msg(message)}});
 
 
 

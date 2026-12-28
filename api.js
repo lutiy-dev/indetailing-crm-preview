@@ -28,6 +28,37 @@ export class CrmClient{
   return true;
  }
  async signIn(email,password,remember=true){this.clear();const r=await this.request('/auth/v1/token?grant_type=password','POST',{email,password},null,false);if(!r?.access_token||!r?.user?.id)throw Error('Нет сессии');this.token=r.access_token;this.user=r.user;try{await this.verifyMember();if(remember)this.remember()}catch(e){this.clear();throw e}return this.user}
+ async changeOwnPassword(current,password,repeat){
+  if(!this.token||!this.user?.id||!this.user?.email)throw Error('Войдите в свою учётную запись');
+  if(typeof current!=='string'||!current||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>72||password!==repeat||password===current)throw Error('Введите текущий пароль и новый пароль от 12 символов (до 72 байт), затем повторите новый пароль.');
+  const originalToken=this.token,uid=this.user.id,active=()=>this.token===originalToken&&this.user?.id===uid;
+  const original=await this.request('/auth/v1/user');
+  const own=original?.user??original;
+  if(!active()||own?.id!==uid||own.email!==this.user.email||!own.email_confirmed_at)throw Error('Не удалось подтвердить свою учётную запись. Войдите снова.');
+  const fresh=new CrmClient({url:this.base,publishableKey:this.key},this.fetcher,null);
+  try{
+   const login=await fresh.request('/auth/v1/token?grant_type=password','POST',{email:own.email,password:current},undefined,false);
+   if(login?.access_token)fresh.token=login.access_token;
+   if(!fresh.token||login?.user?.id!==uid||login.user.email!==own.email||!active())throw Error('Не удалось подтвердить текущую учётную запись.');
+   fresh.user=login.user;
+   const check=await fresh.request('/auth/v1/user');
+   const verified=check?.user??check;
+   if(verified?.id!==uid||verified.email!==own.email||!active())throw Error('Сессия изменилась. Войдите снова.');
+   let result;
+   try{result=await fresh.request('/auth/v1/user','PUT',{password});}
+   catch(e){
+    if(e.code==='NETWORK'||!e.status||e.status>=500){if(active())this.clear();throw Error('Не удалось подтвердить смену пароля. Попробуйте войти с новым паролем; если не получится, воспользуйтесь восстановлением.');}
+    if(e.status===400||e.status===422)throw Error('Сервер не принял новый пароль. Попробуйте более сложный пароль.');
+    throw e;
+   }
+   const updated=result?.user??result;
+   if(updated?.id!==uid||updated.email!==own.email){if(active())this.clear();throw Error('Не удалось подтвердить смену пароля. Войдите снова с новым паролем.');}
+   if(active()){try{await this.request('/auth/v1/logout?scope=local','POST')}catch{}finally{if(active())this.clear()}}
+   return true;
+  }finally{
+   if(fresh.token){try{await fresh.request('/auth/v1/logout?scope=local','POST')}catch{}finally{fresh.clear()}}
+  }
+ }
  async signOut(){try{this.storage?.removeItem('indetailing.crm.access.v1')}catch{}this.sessionSaved=false;try{if(this.token)await this.request('/auth/v1/logout','POST')}finally{this.clear()}}
  async customers(){return this.request('/rest/v1/crm_customers?select=customer_id,phone,client_name,created_at,last_contact_at&order=last_contact_at.desc&limit=200')}
  async history(phone){return this.request('/rest/v1/crm_leads?select=*&phone=eq.'+encodeURIComponent(phone)+'&order=created_at.desc&limit=200')}
