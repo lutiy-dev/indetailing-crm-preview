@@ -1,3 +1,4 @@
+import {mountFinanceReport} from './report-ui.js?v=1';
 const rpc='/rest/v1/rpc/';
 const stages={DRAFT:'Черновик',AVAILABLE:'Доступен',RESERVED:'Резерв',ASSIGNED:'Назначен',IN_PROGRESS:'В работе',REPORT:'Отчёт',COMPLETE:'Завершён',CANCELLED:'Отменён'};
 const events={LEAD_CREATED:'Создана заявка',STATUS_CHANGED:'Изменён статус',NOTE_CHANGED:'Изменён комментарий',LEAD_EDITED:'Изменена карточка',LEAD_ARCHIVED:'В архиве',LEAD_RESTORED:'Восстановлена',LEAD_SYNTHETIC_VERIFIED:'Проверены учебные данные',LEAD_PURGED:'Удалена ошибочная заявка'};
@@ -30,7 +31,7 @@ const button=(text,fn)=>{const b=make('button',text,'secondary');b.type='button'
 export function mountOverview({root,crm,onOpen=()=>{},onError=()=>{}}){
  let dead=false,epoch=0;const heading=make('div',null,'overview-heading'),status=make('p',null,'overview-caption'),body=make('div');
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const refresh=button('Обновить',()=>load());heading.append(make('h2','Обзор'),refresh);root.replaceChildren(heading,status,body);
+ const refresh=button('Обновить',()=>load()),reportRoot=make('div');heading.append(make('h2','Обзор'),refresh);root.replaceChildren(heading,status,reportRoot,body);const report=mountFinanceReport({root:reportRoot,crm,onError});heading.append(button('Финансовый отчёт',()=>report.open()));
  function metric(title,value,target){const b=button('',()=>onOpen(target));b.className='overview-metric';b.append(make('span',title),make('strong',String(value)));return b}
  async function load(){const token=++epoch,active=()=>!dead&&token===epoch;refresh.disabled=true;status.textContent='Загрузка рабочего LAB…';body.replaceChildren();try{
    const m=await loadOverview(crm,active);if(!active())return;const cards=make('div',null,'overview-metrics');cards.append(metric('Активные заявки',m.active,'leads'),metric('Заявки со сметой',m.quoted,'finance'),metric(m.complete?'Открытые заказы':'Открытые заказы (часть списка)',m.orders.length,'operations'));
@@ -46,6 +47,6 @@ export function mountOverview({root,crm,onOpen=()=>{},onError=()=>{}}){
    for(const e of m.events){const item=make('article',null,'overview-event'),t=new Date(e.at);item.append(make('strong',e.action),make('p',(Number.isFinite(t.getTime())?t.toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Дата не указана')+(e.requestId?' · Заявка '+e.requestId:'')));feed.append(item)}
    feed.append(button('Журнал действий',()=>onOpen('activity')));grid.append(tasks,feed);body.replaceChildren(cards,make('h3','Финансы · фактические записи'),cash,make('p','Учтённый денежный поток нового журнала, не остаток банковского счёта. Смета не равна оплате. Общие расходы и закупки учитываются отдельно.','overview-caption'),grid);status.textContent='Рабочий LAB · обновлено '+new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК';
   }catch(e){if(active()){body.replaceChildren();status.textContent='Не удалось загрузить обзор. Повторите обновление.';onError(e)}}finally{if(active())refresh.disabled=false}}
- load();return {dispose(){dead=true;epoch++;root.replaceChildren()}};
+ load();return {dispose(){dead=true;epoch++;report.dispose();root.replaceChildren()}};
 }
 
