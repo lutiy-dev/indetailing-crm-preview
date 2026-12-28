@@ -1,6 +1,6 @@
 import {mountPartners} from './partners-ui.js?v=1';
 import {mountMultiFlow} from './multi-flow-ui.js?v=4';
-import {mountOverview} from './overview.js?v=2';
+import {mountOverview} from './overview.js?v=3';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
 import {mountGallery} from './gallery.js?v=9';
 import {mountWorkOperations} from './work-operations.js?v=11';
