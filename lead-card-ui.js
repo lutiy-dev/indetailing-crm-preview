@@ -31,6 +31,7 @@ export function renderLeadCards({root,visible,active,services,statuses,crm,enhan
    label.className='lead-price-badge';label.setAttribute('role','status');
    const quote=txt('button','Рассчитать смету');quote.type='button';quote.onclick=()=>onQuote(r);
    price.append(amount,label,note,quote);card.append(price);
+   if(r.quote_summary?.order_state){const labels={DRAFT:'Черновик заказа',AVAILABLE:'Ожидает бригаду',RESERVED:'Зарезервирован',ASSIGNED:'Бригада назначена',IN_PROGRESS:'Выполняется',REPORT:'Ожидает приёмки',COMPLETE:'Работы завершены',CANCELLED:'Заказ отменён'},finance={OPEN:'финансы открыты',BALANCE_DUE:'есть остаток расчётов',SETTLED:'расчёты закрыты'};card.append(txt('p','Заказ: '+(labels[r.quote_summary.order_state]??r.quote_summary.order_state)+(finance[r.quote_summary.financial_state]?' · '+finance[r.quote_summary.financial_state]:'')));}
    if(r.quote_summary?.gross!=null){
     amount.textContent=currency(r.quote_summary.gross);
     label.textContent=r.quote_summary.stale?'Требует пересчёта':'Смета зафиксирована';
@@ -71,3 +72,4 @@ async function fillPreviews(previews,active,api){
   }
  }));
 }
+
