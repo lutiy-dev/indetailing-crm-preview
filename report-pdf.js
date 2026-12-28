@@ -1,0 +1,31 @@
+// Dependency-free PDF writer. Browser draws a legible Russian report to A4 canvases, embeds JPEG pages.
+export function pdfFromJpegs(pages){
+ if(!Array.isArray(pages)||!pages.length||pages.length>100)throw Error('Некорректное число страниц');
+ const enc=new TextEncoder(),chunks=[],offsets=[0];let len=0;
+ const put=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length};
+ const obj=(id,parts)=>{offsets[id]=len;put(id+' 0 obj\n');for(const p of parts)put(p);put('\nendobj\n')};
+ put('%PDF-1.4\n%PDF-image-report\n');
+ obj(1,['<< /Type /Catalog /Pages 2 0 R >>']);obj(2,['<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>']);
+ pages.forEach((p,i)=>{if(!(p.bytes instanceof Uint8Array)||!Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<1||p.height<1)throw Error('Некорректная JPEG-страница');const n=3+i*3,content='q 595.28 0 0 841.89 0 0 cm /Img Do Q\n';obj(n,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Img '+(n+2)+' 0 R >> >> /Contents '+(n+1)+' 0 R >>']);obj(n+1,['<< /Length '+enc.encode(content).length+' >>\nstream\n',content,'endstream']);obj(n+2,['<< /Type /XObject /Subtype /Image /Width '+p.width+' /Height '+p.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.bytes.length+' >>\nstream\n',p.bytes,'\nendstream'])});
+ const start=len;put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(let i=1;i<offsets.length;i++)put(String(offsets[i]).padStart(10,'0')+' 00000 n \n');put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+ const out=new Uint8Array(len);let pos=0;for(const b of chunks){out.set(b,pos);pos+=b.length}return out;
+}
+export const fmt=n=>n==null?'—':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,minimumFractionDigits:2}).format(n/100)+' ₽';
+export const groups=[
+ ['Денежный поток', [['Поступления от клиентов','receivedMinor'],['Возвраты','refundMinor'],['Оплаты расходов по заказам','orderPaidMinor'],['Оплаты общих расходов','generalPaidMinor'],['Оплаты закупок склада','stockPaidMinor'],['Суммарный денежный расход','cashOutMinor'],['Чистый поток за период','cashNetMinor'],['Накопленный поток до периода','priorTrackedFlowMinor'],['Накопленный поток на конец','cumulativeTrackedFlowMinor']]],
+ ['Управленческий результат', [['Выручка закрытых заказов без расчётного НДС','recognizedNetRevenueMinor'],['Подтверждённая себестоимость закрытых заказов','recognizedOrderCostMinor'],['Прибыль закрытых заказов','closedOrderProfitMinor'],['Общие начисленные расходы','generalIncurredMinor'],['Результат после общих расходов','operatingResultMinor'],['Затраты по заказам внесены в период (справочно)','enteredOrderCostsMinor']]],
+ ['Остатки расчётов на конец периода', [['К получению от клиентов','receivableAtEndMinor'],['К выплате по заказам','orderPayableAtEndMinor'],['К выплате общие расходы','generalPayableAtEndMinor'],['К выплате закупки склада','stockPayableAtEndMinor']]]
+];
+function image(canvas){const s=canvas.toDataURL('image/jpeg',.91).split(',')[1];return {bytes:Uint8Array.from(atob(s),c=>c.charCodeAt(0)),width:canvas.width,height:canvas.height}}
+export function renderReportPdf(doc){const p=doc.payload??doc;if(!p||p.mode!=='LAB_MANAGEMENT_REPORT')throw Error('Неверный финансовый отчёт');const pages=[],W=1240,H=1754,M=76,ink='#242628',gold='#987b51',muted='#60686b';let canvas,ctx,y;
+ function newPage(title){canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');if(!ctx)throw Error('Браузер не поддерживает подготовку PDF');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle=gold;ctx.font='bold 38px sans-serif';ctx.fillText('InDetailing',M,83);ctx.font='bold 32px sans-serif';ctx.fillStyle=ink;ctx.fillText(title,M,137);ctx.font='22px sans-serif';ctx.fillStyle=muted;ctx.fillText('LAB · '+p.from+' — '+p.to+' · Москва',M,176);y=222}
+ function text(s,x,yy,bold=false,color=ink,size=24){ctx.font=(bold?'bold ':'')+size+'px sans-serif';ctx.fillStyle=color;ctx.fillText(String(s),x,yy)}
+ function wrap(s,x,yy,maxWidth,size=21){ctx.font=size+'px sans-serif';ctx.fillStyle=muted;let line='';for(const word of String(s).split(/\s+/)){const trial=line?line+' '+word:word;if(ctx.measureText(trial).width>maxWidth&&line){ctx.fillText(line,x,yy);yy+=size+7;line=word}else line=trial}if(line){ctx.fillText(line,x,yy);yy+=size+7}return yy}
+ function finish(){ctx.strokeStyle='#dccfbd';ctx.beginPath();ctx.moveTo(M,H-96);ctx.lineTo(W-M,H-96);ctx.stroke();text('Управленческий отчёт LAB · не банковский остаток и не бухгалтерская отчётность',M,H-61,false,muted,18);ctx.textAlign='right';text(String(pages.length+1),W-M,H-61,false,muted,18);ctx.textAlign='left';pages.push(image(canvas))}
+ newPage('Финансовый отчёт');text('Сформирован: '+new Date(p.generatedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),M,y,false,muted,20);y+=38;
+ for(const [heading,rows] of groups){text(heading,M,y,true,gold,26);y+=34;for(const [label,key] of rows){text(label,M,y,false,ink,22);ctx.textAlign='right';text(fmt(p[key]),W-M,y,true,ink,22);ctx.textAlign='left';y+=34}y+=22}
+ text('Закрытых заказов: '+p.closedOrderCount,M,y,true,ink,23);y+=40;wrap(p.notice,M,y,W-2*M,19);finish();
+ if(p.daily?.length){let i=0;while(i<p.daily.length){newPage('Движение по дням');const xs=[M,350,600,850,1164];text('Дата',xs[0],y,true,ink,20);ctx.textAlign='right';text('Приход',xs[1],y,true,ink,20);text('Ден. расход',xs[2],y,true,ink,20);text('Выручка*',xs[3],y,true,ink,20);text('Затраты* + общие',xs[4],y,true,ink,20);ctx.textAlign='left';y+=26;ctx.strokeStyle='#aaa';ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();y+=36;
+ for(;i<p.daily.length&&y<H-160;i++){const d=p.daily[i];text(d.day,xs[0],y,false,ink,20);ctx.textAlign='right';text(fmt(d.receivedMinor),xs[1],y,false,ink,20);text(fmt(d.cashOutMinor),xs[2],y,false,ink,20);text(fmt(d.closedRevenueMinor),xs[3],y,false,ink,20);text(fmt(d.closedOrderCostMinor+d.generalIncurredMinor),xs[4],y,false,ink,20);ctx.textAlign='left';y+=38}text('* По дате финансового закрытия; общие расходы по дате начисления.',M,H-126,false,muted,19);finish()}}
+ return pdfFromJpegs(pages)
+}
