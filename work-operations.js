@@ -133,6 +133,9 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
  }
  function renderStaff(){
   body.replaceChildren();let c=card('Пригласить сотрудника');c.append(el('p','Администратор выбирает роль. CRM подготовит индивидуальное письмо и откроет его в вашей почте. Сотрудник подтвердит почту кодом и задаст собственный пароль. Не отправляйте на чужой адрес без согласия.','ops-caption'));
+  const shared=card('Кабинет исполнителя'),url='https://lutiy-dev.github.io/indetailing-crm-preview/team/',link=el('a','Открыть кабинет исполнителя');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  const address=input('url',url);address.readOnly=true;
+  shared.append(el('p','Общая ссылка не даёт права доступа: каждый входит со своей учётной записью. На телефоне можно установить отдельное приложение.','ops-caption'),link,label('Ссылка для команды',address),btn('Скопировать ссылку',async()=>{try{await navigator.clipboard.writeText(url);say('Ссылка скопирована.')}catch{address.focus();address.select();say('Ссылка выделена. Скопируйте её через меню устройства.')}}));body.append(shared);
   const roles=[['dispatcher','Диспетчер'],['brigadier','Бригадир'],['employee','Сотрудник']];
   let email=input('email'),name=input(),role=select(roles,'Роль'),ack=check();
   const preview=el('p','Приглашение InDetailing CRM: персональный код активации, ссылка и установка собственного пароля.','ops-caption');
@@ -179,4 +182,5 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
  run(refresh);
  return {dispose(){dead=true;epoch++;staff=[];crews=[];specs=[];invitations=[];memberships=[];for(let k of Object.keys(filters))filters[k]='';root.replaceChildren();}};
 }
+
 
