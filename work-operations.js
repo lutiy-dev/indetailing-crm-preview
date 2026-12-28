@@ -5,7 +5,7 @@ export function createOperationsApi(crm){
  return Object.freeze({call:(action,p={})=>crm.request('/rest/v1/rpc/crm_v05_call','POST',{action,p})});
 }
 const stateNames={DRAFT:'Черновик',AVAILABLE:'Доступен',RESERVED:'Резерв',ASSIGNED:'Назначен',IN_PROGRESS:'В работе',REPORT:'Отчёт',COMPLETE:'Завершён',CANCELLED:'Отменён'};
-const roleNames={admin:'Администратор',dispatcher:'Диспетчер',brigadier:'Бригадир'};
+const roleNames={admin:'Администратор',dispatcher:'Диспетчер',brigadier:'Бригадир',employee:'Сотрудник'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmt=x=>x==null?'—':new Intl.NumberFormat('ru-RU').format(x);
 const money=x=>x==null?'Не задано':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(x);
@@ -32,7 +32,7 @@ export function permittedActions(o){
  return [];
 }
 export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=>{}}){
- const api=createOperationsApi(crm),bridgeApi=createSnapshotOrderApi(crm);let dead=false,epoch=0,busy=false,tab='orders',staff=[],crews=[],specs=[],offset=0;
+ const api=createOperationsApi(crm),bridgeApi=createSnapshotOrderApi(crm);let dead=false,epoch=0,busy=false,tab='orders',staff=[],crews=[],specs=[],invitations=[],memberships=[],offset=0;
  const filters={search:'',spec:'',district:'',from:'',to:''};
  const bar=el('nav',null,'ops-tabs'),status=el('p',null,'ops-caption');status.setAttribute('role','status');status.setAttribute('aria-live','polite');const body=el('section');
  root.replaceChildren(el('h2','Управление заказами · рабочий LAB'),el('p','Рабочие записи из базы. Пока разрешены только синтетические LAB-контакты; учебная база не используется.','ops-caption'),bar,status,body);
@@ -44,6 +44,7 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
  finally{if(active(t))lock(false)}}
  function picker(s,title){enhanceSelect?.(s,title,'status');return s}
  const call=(action,p={})=>api.call(action,p);
+ const team=(action,p={})=>crm.request('/rest/v1/rpc/crm_team_flow','POST',{action,p});
  async function authorized(t){let ses=await call('session');if(!active(t))return false;if(ses?.role!=='admin'||ses.lab!==true){staff=[];crews=[];specs=[];body.replaceChildren();say('Требуется роль администратора рабочего LAB.');return false}return true}
  const menu=[['orders','Заказы'],['crews','Бригады'],['staff','Персонал'],['summary','Статистика']];
  for(let [key,title] of menu)bar.append(btn(title,()=>run(async t=>{tab=key;offset=0;await refresh(t)})));
@@ -53,7 +54,7 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
   let data=await Promise.all([call('crew.list'),call('staff.list'),call('specialization.list')]);if(!active(t))return;
   [crews,staff,specs]=data;
  }
- if(tab==='orders')await renderOrders(t);else if(tab==='crews')renderCrews();else if(tab==='staff')renderStaff();else renderSummary();
+ if(tab==='orders')await renderOrders(t);else if(tab==='crews')renderCrews();else if(tab==='staff'){[invitations,memberships]=await Promise.all([team('invitations'),team('members')]);if(!active(t))return;renderStaff();}else renderSummary();
  if(active(t))say('Данные рабочего LAB обновлены.');
  }
  const validDates=()=>!filters.from||!filters.to||filters.from<=filters.to;
@@ -131,12 +132,36 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
    box.append(detail('Коэффициент направления',label('Направление',selected),label('Коэффициент',coef),btn('Сохранить коэффициент',()=>run(async t=>{if(!selected.value||Number(coef.value)<.25||Number(coef.value)>4)throw Error('INVALID_FACTOR');await call('crew.set',{id:c.id,spec:selected.value,factor:Number(coef.value)});if(active(t))await refresh(t)}))));body.append(box);picker(selected,'Направление');}
  }
  function renderStaff(){
-  body.replaceChildren();let c=card('Сотрудники · существующие Auth-учётки');c.append(el('p','Доступны диспетчер и бригадир. Персональные задачи участников и отправка приглашений пока не подключены.','ops-caption'));
-  for(let x of staff)c.append(pairs([['Имя',x.label],['Роль',roleNames[x.role]??x.role],['Доступ',x.active?'Активен':'Отключён'],['UUID учётки',x.user_id]]));
-  let uid=input(),name=input(),role=select([['dispatcher','Диспетчер'],['brigadier','Бригадир']],'Роль'),enabled=check(),ack=check();enabled.checked=true;
-  c.append(label('UUID существующего пользователя',uid),label('Имя',name),label('Роль',role),label('Активен',enabled),label('Подтверждаю изменение прав указанного пользователя',ack),btn('Сохранить сотрудника',()=>run(async t=>{
-   if(!ack.checked||!uuid.test(uid.value.trim())||!name.value.trim())throw Error('INVALID_FIELDS');await call('staff.set',{user_id:uid.value.trim(),label:name.value.trim(),role:role.value,active:enabled.checked});if(active(t))await refresh(t)
+  body.replaceChildren();let c=card('Пригласить сотрудника');c.append(el('p','Администратор выбирает роль. CRM подготовит индивидуальное письмо и откроет его в вашей почте. Сотрудник подтвердит почту кодом и задаст собственный пароль. Не отправляйте на чужой адрес без согласия.','ops-caption'));
+  const roles=[['dispatcher','Диспетчер'],['brigadier','Бригадир'],['employee','Сотрудник']];
+  let email=input('email'),name=input(),role=select(roles,'Роль'),ack=check();
+  const preview=el('p','Приглашение InDetailing CRM: персональный код активации, ссылка и установка собственного пароля.','ops-caption');
+  c.append(label('Имя',name),label('Почта получателя',email),label('Роль',role),preview,label('Подтверждаю подготовку приглашения именно для этого получателя',ack),btn('Отправить приглашение',()=>run(async t=>{
+   if(!ack.checked||!email.value.trim()||!name.value.trim())throw Error('INVALID_FIELDS');
+   const result=await crm.request('/functions/v1/crm-team-invite','POST',{email:email.value.trim(),label:name.value.trim(),role:role.value,confirm:true});
+   if(active(t)){
+    if(result?.state!=='PREPARED'||!/^\d{6,10}$/.test(result.code??'')){say('Приглашение не подтверждено. Проверьте историю, прежде чем повторять.');return}
+    const message='Здравствуйте, '+result.label+'!\n\nВы приглашены в InDetailing CRM, роль: '+(roleNames[result.role]??result.role)+'.\n\nОткройте '+result.activationUrl+'\nВведите вашу почту '+result.email+' и одноразовый код: '+result.code+'. Установите свой пароль. Не пересылайте код другим людям.\nПосле активации вход: https://lutiy-dev.github.io/indetailing-crm-preview/team/\n\nInDetailing';
+    const draft=card('Готовое письмо · только для указанного адресата'),mail=el('a','Открыть письмо в почте');mail.href='mailto:'+encodeURIComponent(result.email).replace('%40','@')+'?subject='+encodeURIComponent('InDetailing CRM — приглашение')+'&body='+encodeURIComponent(message);
+    const field=el('textarea');field.readOnly=true;field.value=message;field.rows=8;draft.append(el('p','Отправьте письмо из своей почты. Код не сохраняется в истории CRM.','ops-caption'),mail,label('Текст письма',field),btn('Скрыть код',()=>{field.value='';mail.removeAttribute('href');draft.remove()}));body.prepend(draft);ack.checked=false;say('Приглашение создано. Откройте готовое письмо и отправьте.');
+   }
   })));body.append(c);picker(role,'Роль');
+  let history=card('История приглашений');const labels={SENDING:'Отправляется',PREPARED:'Письмо подготовлено',FAILED:'Не отправлено',UNCERTAIN:'Нужно проверить',ACTIVATED:'Почта подтверждена'};
+  if(!invitations.length)history.append(el('p','Приглашений пока нет.','ops-caption'));
+  for(const inv of invitations)history.append(pairs([['Имя',inv.label],['Почта',inv.email],['Роль',roleNames[inv.role]??inv.role],['Статус',labels[inv.state]??inv.state]]));body.append(history);
+  let list=card('Сотрудники');if(!staff.length)list.append(el('p','Нет назначенных сотрудников.','ops-caption'));
+  for(let x of staff){
+   const box=el('section');box.append(pairs([['Имя',x.label],['Роль',roleNames[x.role]??x.role],['Доступ',x.active?'Активен':'Отключён']]));
+   if(x.role==='employee'){
+    const m=memberships.find(y=>y.user_id===x.user_id),sel=select([['','Выберите бригаду'],...crews.map(c=>[c.id,c.label])],'Бригада');sel.value=m?.crew_id??'';
+    box.append(label('Бригада',sel),btn('Закрепить сотрудника',()=>run(async t=>{if(!sel.value)throw Error('INVALID_CREW');await team('member.assign',{user_id:x.user_id,crew_id:sel.value,confirm:true});if(active(t))await refresh(t)})));picker(sel,'Бригада');
+   }
+   box.append(btn(x.active?'Отключить доступ':'Включить доступ',()=>run(async t=>{if(!window.confirm('Изменить доступ: '+x.label+'?'))return;await call('staff.set',{user_id:x.user_id,label:x.label,role:x.role,active:!x.active});if(active(t))await refresh(t)})));list.append(box);
+  }body.append(list);
+  let legacy=detail('Привязать уже существующую Auth-учётку');let uid=input(),oldName=input(),oldRole=select(roles,'Роль'),enabled=check(),oldAck=check();enabled.checked=true;
+  legacy.append(label('UUID существующего пользователя',uid),label('Имя',oldName),label('Роль',oldRole),label('Активен',enabled),label('Подтверждаю изменение прав указанного пользователя',oldAck),btn('Сохранить сотрудника',()=>run(async t=>{
+   if(!oldAck.checked||!uuid.test(uid.value.trim())||!oldName.value.trim())throw Error('INVALID_FIELDS');await call('staff.set',{user_id:uid.value.trim(),label:oldName.value.trim(),role:oldRole.value,active:enabled.checked});if(active(t))await refresh(t)
+  })));body.append(legacy);picker(oldRole,'Роль');
   let sp=card('Направления обслуживания');for(let x of specs)sp.append(el('p',x.label+' · '+x.code));
   let code=input(),title=input(),color=select([['neutral','Графит'],['bronze','Бронза'],['muted_green','Зелёный'],['graphite_blue','Серо-голубой']],'Цвет');
   sp.append(label('Код направления (латиница)',code),label('Название',title),label('Цвет',color),btn('Создать или обновить',()=>run(async t=>{
@@ -152,5 +177,6 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
   })),report);body.append(c);
  }
  run(refresh);
- return {dispose(){dead=true;epoch++;staff=[];crews=[];specs=[];for(let k of Object.keys(filters))filters[k]='';root.replaceChildren();}};
+ return {dispose(){dead=true;epoch++;staff=[];crews=[];specs=[];invitations=[];memberships=[];for(let k of Object.keys(filters))filters[k]='';root.replaceChildren();}};
 }
+
