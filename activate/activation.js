@@ -24,7 +24,8 @@ export class Activation {
 }
 
 // Supabase's native recovery email opens this page with an ephemeral session in the URL fragment.
-// No storage, refresh tokens, service keys, or third-party requests are used.
+// Only a short-lived access credential may be retained by the current browser history entry.
+// Never retain refresh tokens, passwords, or service keys.
 export function readRecoveryFragment(hash){
   if(!hash||hash==='#')return null;
   const p=new URLSearchParams(hash.replace(/^#/,''));
@@ -75,4 +76,25 @@ export class LinkRecovery{
       finally{this.#access=null;this.#identity=null;}
     }finally{this.#busy=false;}
   }
+}
+
+
+const HISTORY_KIND='indetailing.recovery.v1';
+export function clearRecoveryHistory(){return {kind:HISTORY_KIND};}
+export function recoveryHistory(hash,prior,now=Date.now()){
+ const blocked=error=>({active:true,state:clearRecoveryHistory(),error});
+ if(hash){
+  try{
+   const parsed=readRecoveryFragment(hash);
+   if(!parsed)throw Error('Ссылка недействительна. Запросите новое письмо.');
+   const p=new URLSearchParams(hash.replace(/^#/,''));
+   const ttl=Math.min(Number(p.get('expires_in'))*1000,600000);
+   const expiresAt=now+ttl;
+   if(!Number.isFinite(expiresAt)||expiresAt<=now)throw Error('Ссылка истекла. Запросите новое письмо.');
+   return {active:true,state:{kind:HISTORY_KIND,access:parsed.access,expiresAt}};
+  }catch(err){return blocked(err.message);}
+ }
+ if(prior?.kind!==HISTORY_KIND)return {active:false};
+ if(typeof prior.access!=='string'||prior.access.length>16384||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(prior.access)||!Number.isFinite(prior.expiresAt)||prior.expiresAt<=now||prior.expiresAt>now+600000)return blocked('Сессия восстановления завершена или истекла. Запросите новое письмо.');
+ return {active:true,state:{kind:HISTORY_KIND,access:prior.access,expiresAt:prior.expiresAt}};
 }

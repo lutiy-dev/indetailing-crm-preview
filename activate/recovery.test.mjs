@@ -30,3 +30,29 @@ test('expired session or wrong account cannot update',async()=>{const {calls,flo
 test('bad password never updates',async()=>{const {calls,flow}=fixture();const f=flow();await f.identify();for(const [a,b] of [['short','short'],['NewPassword123!','Different123!'],['а'.repeat(37),'а'.repeat(37)]])await assert.rejects(f.setPassword(a,b));assert.equal(calls.length,1);});
 test('wrong response or uncertain write cannot replay',async()=>{for(const opts of [{mismatch:true},{network:true}]){const {calls,flow}=fixture(opts);const f=flow();await f.identify();await assert.rejects(f.setPassword('NewPassword123!','NewPassword123!'));await assert.rejects(f.setPassword('NewPassword123!','NewPassword123!'));assert.equal(calls.filter(x=>x.method==='PUT').length,1);}});
 test('normal numeric recovery still invokes server verify then update',async()=>{const calls=[];const a=new auth.Activation(config,async(url,o)=>{const p=new URL(url).pathname;calls.push([p,o.method,JSON.parse(o.body||'null')]);if(p.endsWith('/verify'))return Response.json({access_token:'fixture-token',user});if(p.endsWith('/user'))return Response.json(user);return new Response(null,{status:204});},'recovery');await a.activate(user.email,'123456','NewPassword123!','NewPassword123!');assert.equal(calls[0][2].type,'recovery');assert.equal(calls[1][1],'PUT');});
+
+test('native recovery retains short-lived access in the current history entry across reload',()=>{
+ const first=auth.recoveryHistory(fragment,null,1000);
+ assert.equal(first.active,true);assert.equal(first.state.access,'aaa.bbb.ccc');
+ assert.equal(first.state.expiresAt,601000);assert.equal(first.state.refresh_token,undefined);
+ const restored=auth.recoveryHistory('',structuredClone(first.state),2000);
+ assert.equal(restored.active,true);assert.equal(restored.state.access,'aaa.bbb.ccc');
+ const expired=auth.recoveryHistory('',first.state,601000);
+ assert.equal(expired.active,true);assert.equal(expired.state.access,undefined);
+ assert.ok(expired.error);
+});
+test('native mode never falls back to numeric code after an invalid or consumed link',()=>{
+ for(const bad of ['#error=access_denied&error_code=otp_expired','#type=invite']){
+  const rejected=auth.recoveryHistory(bad,null,1000);
+  assert.equal(rejected.active,true);assert.ok(rejected.error);assert.equal(rejected.state.access,undefined);
+  assert.equal(auth.recoveryHistory('',rejected.state,2000).active,true);
+ }
+ assert.equal(auth.recoveryHistory('',null,1000).active,false);
+});
+test('new callback supersedes old entry, and terminal marker cannot restore access',()=>{
+ const one=auth.recoveryHistory(fragment,null,1000);
+ const fresh=auth.recoveryHistory(fragment.replace('aaa.bbb.ccc','ddd.eee.fff'),one.state,2000);
+ assert.equal(fresh.state.access,'ddd.eee.fff');
+ const done=auth.recoveryHistory('',auth.clearRecoveryHistory(),3000);
+ assert.ok(done.active);assert.equal(done.state.access,undefined);assert.ok(done.error);
+});
