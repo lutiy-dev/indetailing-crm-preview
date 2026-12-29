@@ -1,3 +1,4 @@
+import {mountMarketing} from './marketing-ui.js?v=1';
 import {mountCompanyProfile} from './company-profile-ui.js?v=1';
 import {mountAccountProfile} from './account-profile.js?v=1';
 import {mountPartners} from './partners-ui.js?v=2';
@@ -81,3 +82,5 @@ mountCompanyProfile({button:$('companyProfile'),crm,enabled:()=>!$('workPanel').
 
 
 
+
+mountMarketing({button:$('marketingReport'),crm,enabled:()=>!$('workPanel').hidden&&!$('dashboard').hidden});
