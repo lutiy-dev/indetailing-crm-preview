@@ -41,3 +41,34 @@ html[data-theme=dark] #overviewPanel{--card:#252824;--line:#4e514a;--ink:#f5f3ef
  html[data-theme=dark] #workspaceNav button[id^="tab"][aria-pressed=true]{color:#32281d;background:linear-gradient(255deg,#f1dfba 0%,#dfc49a 70%,#cdb083 100%);border-color:#bfa77d;box-shadow:2px 3px 8px #0005}
  #workspaceNav button[id^="tab"]:focus-visible{outline-offset:2px}
 }
+
+/* v0.4.29 mobile/desktop overview: metrics are data cards, not primary actions. */
+#overviewPanel button.overview-metric{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0;min-height:76px;width:100%;overflow-wrap:anywhere}
+html[data-theme=dark] #overviewPanel button.overview-metric{background:var(--card);color:var(--ink);border-color:#72776c}
+#overviewPanel button.overview-metric span{font-size:.875rem;line-height:1.35;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#overviewPanel button.overview-metric strong{color:var(--gold);font-size:clamp(20px,2.1vw,26px);font-weight:700;line-height:1.16;font-variant-numeric:tabular-nums;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#overviewPanel button.overview-metric:hover{border-color:var(--gold)}
+#overviewPanel .overview-metrics{gap:9px;margin:10px 0}
+#overviewPanel details.overview-section{padding:10px 12px;margin:8px 0 12px;border:1px solid var(--line);border-radius:10px}
+#overviewPanel details.overview-section>summary{min-height:44px;display:list-item;padding:8px 0;font-size:1rem}
+#overviewPanel .overview-heading button{min-height:44px;padding:8px 12px;font-size:.95rem}
+#overviewPanel .overview-section{padding:12px}
+#overviewPanel .overview-task,#overviewPanel .overview-event{padding:9px 10px;margin:6px 0}
+#overviewPanel .overview-event p,#overviewPanel .overview-task p{font-size:.875rem;line-height:1.45;margin:3px 0}
+#dashboard #workspaceSettings{margin:0;padding:0;border:0}
+#dashboard #logout.overview-icon-control{display:inline-grid;place-items:center;min-height:44px;width:44px;height:44px;padding:8px;border:1px solid #938875;border-radius:9px}
+#dashboard #logout.overview-icon-control svg{display:block;width:23px;height:23px}
+@media(max-width:760px){
+ #overviewPanel .overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #overviewPanel button.overview-metric{padding:9px 10px;min-height:72px}
+ #overviewPanel button.overview-metric strong{font-size:1.24rem}
+ #overviewPanel .overview-heading{gap:8px}
+ #dashboard>.toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+ #dashboard>.toolbar>div:first-child{min-width:0}
+ #dashboard>.toolbar>div:first-child h1{font-size:clamp(20px,5.4vw,25px);line-height:1.22;margin:0;overflow-wrap:anywhere}
+ #dashboard>.toolbar>div:first-child .lab{margin:0 0 4px;line-height:1.3}
+ #dashboard>.toolbar>.toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:0}
+ #dashboard #workspaceSettings.workflow-settings>summary{height:44px;width:44px;border:1px solid #938875}
+ #dashboard .profile-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 10px}
+ #dashboard .profile-tabs button{font-size:.875rem;line-height:1.3;min-height:48px;padding:8px 6px;white-space:normal;overflow-wrap:anywhere}
+}
