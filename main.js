@@ -1,12 +1,13 @@
+import {mountWorkflowGuide} from './workflow-guide.js?v=1';
 import {mountMarketing} from './marketing-ui.js?v=1';
 import {mountCompanyProfile} from './company-profile-ui.js?v=1';
 import {mountAccountProfile} from './account-profile.js?v=1';
 import {mountPartners} from './partners-ui.js?v=2';
-import {mountMultiFlow} from './multi-flow-ui.js?v=4';
+import {mountMultiFlow} from './multi-flow-ui.js?v=5-lab';
 import {mountOverview} from './overview.js?v=3';
 import {mountWorkAnalytics} from './work-analytics.js?v=8';
 import {mountGallery} from './gallery.js?v=9';
-import {mountWorkOperations} from './work-operations.js?v=14';
+import {mountWorkOperations} from './work-operations.js?v=15-lab';
 import {buildPhotoPanel,createByteaAdapter,isCanonicalSynthetic} from './photos-bytea.js?v=8';
 import {leadSearchParams,paging} from './lead-search.js?v=8';
 import {createRenderGate} from './session-render-gate.js?v=7';
@@ -19,6 +20,7 @@ import {protectedPricing} from './tariffs-api.js?v=7';
 import {config} from './config.js';import {CrmClient,services,statuses} from './api.js?v=10';import {enhanceSelect,resetPicker} from './picker.js?v=7';import {recordFacts} from './records.js?v=5';
 let sessionStore;try{sessionStore=window.sessionStorage}catch{}
 const $=id=>document.getElementById(id),crm=new CrmClient(config,undefined,sessionStore),msg=t=>{const login=$('dashboard').hidden;$('loginMessage').textContent=login?t:'';$('message').textContent=login?'':t};let records=[],pendingId=null,view='overview';
+let workflow=null;
 let priceMount=null,initialLead=null,auxMount=null,photoPanels=[],offset=0,pageInfo=null,query={text:'',from:'',to:''};const renderGate=createRenderGate(()=>crm.token,()=>view);
 function disposePhotos(){for(const panel of photoPanels)panel.dispose();photoPanels=[]}
 function disposeAux(){auxMount?.dispose();auxMount=null;disposePhotos();resetPicker()}
@@ -45,7 +47,7 @@ function render(){
 }
 async function refresh(){if(view==='leads'){renderGate.invalidate();disposePhotos()}const active=renderGate.capture();if(!active())return;if(view==='pricing'){if(!priceMount&&crm.token)priceMount=mountProtectedPricing({root:$('pricingPanel'),crm,getLeads:()=>crm.list(),initialLead,enhanceSelect,onOpenOperations:()=>{showPanel('operations');refresh().catch(e=>msg(e.message))},onError:e=>{msg(e.message);if(!crm.token||e.status===403)reset()}});initialLead=null;return}if(view==='partners'){if(!auxMount)auxMount=mountPartners({root:$('partnersPanel'),crm:scopedCrm(active),onError:scopedError(active)});return}if(view==='finance'){if(!auxMount){const current=await protectedPricing(scopedCrm(active)).current();if(!active()||auxMount)return;if(!current.catalogue){$('financePanel').replaceChildren(txt('p','Сначала загрузите прайс.'));return}auxMount=mountMultiFlow({root:$('financePanel'),crm:scopedCrm(active),catalogue:current.catalogue,version:current.version,getLeads:()=>active()?crm.list():Promise.reject(Error('Раздел закрыт')),initialLead,onOpenOperations:()=>{showPanel('operations');refresh().catch(e=>msg(e.message))},onError:scopedError(active)});initialLead=null}return}if(['overview','analytics','gallery','operations'].includes(view)){if(!auxMount){const common={crm:scopedCrm(active),onError:scopedError(active),enhanceSelect};if(view==='overview')auxMount=mountOverview({...common,root:$('overviewPanel'),onOpen:next=>{showPanel(next);refresh().catch(e=>msg(e.message))}});if(view==='analytics')auxMount=mountWorkAnalytics({...common,root:$('analyticsContent')});if(view==='gallery')auxMount=mountGallery({...common,root:$('galleryPanel')});if(view==='operations')auxMount=mountWorkOperations({...common,root:$('operationsPanel'),getLeads:()=>{if(!active())return Promise.reject(Error('Раздел закрыт'));return crm.list()}})}return}if(view==='customers'){await renderCustomers();return}if(view==='activity'){await renderActivity();return}let data=await crm.request('/rest/v1/rpc/crm_leads_search','POST',leadSearchParams({...query,status:$('filter').value,archive:$('archiveFilter').value,offset,limit:30}));if(!active())return;if(!Array.isArray(data.rows))throw Error('Ошибка списка заявок');if(offset>0&&!data.rows.length){offset=Math.max(0,offset-30);return refresh()}pageInfo=paging(data);$('leadPage').textContent=pageInfo.text;$('prevLeads').disabled=!pageInfo.prev;$('nextLeads').disabled=!pageInfo.next;let next=data.rows;if(next.length){const sums=await crm.request('/rest/v1/rpc/crm_multi_flow','POST',{p_action:'lead_summaries',p:{ids:next.map(x=>x.request_id)}});if(!active())return;const m=new Map(sums.map(x=>[x.request_id,x]));next=next.map(x=>({...x,quote_summary:m.get(x.request_id)??null}))}records=next;render()}
 const names={LEAD_CREATED:'Создана заявка',STATUS_CHANGED:'Изменён статус',NOTE_CHANGED:'Изменён комментарий',LEAD_EDITED:'Изменена карточка',LEAD_ARCHIVED:'В архиве',LEAD_RESTORED:'Восстановлена',LEAD_SYNTHETIC_VERIFIED:'Проверены учебные данные',LEAD_PURGED:'Удалена ошибочная заявка'};
-function showPanel(next){if(view!==next){renderGate.invalidate();disposeAux();}if(view==='pricing'&&next!=='pricing')disposePrice();view=next;for(const [v,tab,panel] of [['overview','tabOverview','overviewPanel'],['leads','tabLeads','leadPanel'],['customers','tabCustomers','customerPanel'],['activity','tabActivity','activityPanel'],['pricing','tabPricing','pricingPanel'],['finance','tabFinance','financePanel'],['partners','tabPartners','partnersPanel'],['analytics','tabAnalytics','analyticsPanel'],['operations','tabOperations','operationsPanel'],['gallery','tabGallery','galleryPanel']]){$(tab).setAttribute('aria-pressed',String(v===view));$(panel).hidden=v!==view}}
+function showPanel(next){if(view!==next){renderGate.invalidate();disposeAux();}if(view==='pricing'&&next!=='pricing')disposePrice();view=next;for(const [v,tab,panel] of [['overview','tabOverview','overviewPanel'],['leads','tabLeads','leadPanel'],['customers','tabCustomers','customerPanel'],['activity','tabActivity','activityPanel'],['pricing','tabPricing','pricingPanel'],['finance','tabFinance','financePanel'],['partners','tabPartners','partnersPanel'],['analytics','tabAnalytics','analyticsPanel'],['operations','tabOperations','operationsPanel'],['gallery','tabGallery','galleryPanel']]){$(tab).setAttribute('aria-pressed',String(v===view));$(panel).hidden=v!==view}workflow?.syncView(view);$('workspaceSettings').open=false}
 function txt(tag,value){const el=document.createElement(tag);el.textContent=value;return el}
 function date(value){return new Date(value).toLocaleString('ru-RU')}
 async function renderCustomers(){const active=renderGate.capture();const rows=await crm.customers();if(!active())return;const root=$('customers');root.replaceChildren();if(!rows.length)root.append(txt('p','Пока нет клиентов'));for(const r of rows){const c=document.createElement('article');c.className='customer';const b=txt('button','История обращений');b.className='secondary';const h=document.createElement('ul');h.className='history';h.hidden=true;b.onclick=()=>busy(b,async()=>{if(!h.hidden){h.hidden=true;b.textContent='История обращений';return}const active=renderGate.capture();const history=await crm.history(r.phone);if(!active()||!h.isConnected)return;h.replaceChildren(...history.map(item=>{const li=document.createElement('li');li.className='history-record';const title=txt('strong',(new Map(recordFacts(item,services,statuses)).get('Услуга'))+(item.archived_at?' · В архиве':''));const dl=document.createElement('dl');dl.className='record-facts';for(const [label,value] of recordFacts(item,services,statuses).filter(([k])=>k!=='Телефон'&&k!=='Услуга'))dl.append(txt('dt',label),txt('dd',value));li.append(title,dl);return li}));if(!history.length)h.append(txt('li','Нет обращений'));h.hidden=false;b.textContent='Скрыть историю'});c.append(txt('h3','Клиент: '+(r.client_name||'Имя не указано')),txt('p','Телефон: '+r.phone),txt('p','Последнее обращение: '+date(r.last_contact_at)),b,h);root.append(c)}}
@@ -67,13 +69,18 @@ let restoring=false;async function restoreSession(){if(restoring||!$('dashboard'
 const websiteIntake=mountWebsiteIntake({root:$('leadPanel'),login:$('login'),create:p=>crm.create(p),session:()=>crm.token,onSaved:async row=>{
  offset=0;query={text:'',from:'',to:''};$('leadSearchForm').reset();$('filter').value='';$('archiveFilter').value='active';showPanel('leads');await refresh();msg('Тестовая заявка с сайта сохранена');
 },onQuote:row=>{initialLead=row;showPanel('finance');refresh().catch(e=>msg(e.message))},onError:e=>{msg(e.message);if(!crm.token)reset()}});
+workflow=mountWorkflowGuide({root:$('workflowGuide'),onNavigate:stage=>{
+ if(!crm.token||$('dashboard').hidden||$('workPanel').hidden)return;
+ showPanel(stage.view);
+ refresh().then(async()=>{if(stage.view==='operations'&&workflow.current===stage.id&&view===stage.view)await auxMount?.openOrders?.();if(workflow.current!==stage.id||view!==stage.view||$('workPanel').hidden)return;const target=stage.anchor&&$(stage.anchor);if(target){target.scrollIntoView({block:'start'});target.tabIndex=-1;target.focus({preventScroll:true})}}).catch(e=>{msg(e.message);if(!crm.token||e.status===403)reset()});
+}});
 $('retrySession').onclick=restoreSession;window.addEventListener('online',()=>{if(!$('retrySession').hidden)restoreSession()});restoreSession();
 
 const workspaceLayout=$('workspaceLayout'),workspaceToggle=$('workspaceNavToggle');
 function setNavCollapsed(value){workspaceLayout.classList.toggle('nav-collapsed',value);workspaceToggle.setAttribute('aria-expanded',String(!value));const title=value?'Развернуть меню':'Свернуть меню';workspaceToggle.setAttribute('aria-label',title);workspaceToggle.title=title;workspaceToggle.querySelector('.nav-label').textContent=title}
 try{setNavCollapsed(localStorage.getItem('indetailing.crm.nav.collapsed')==='true')}catch{}
 workspaceToggle.onclick=()=>{const value=!workspaceLayout.classList.contains('nav-collapsed');setNavCollapsed(value);try{localStorage.setItem('indetailing.crm.nav.collapsed',String(value))}catch{}};
-for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggle)')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
+for(const b of document.querySelectorAll('#workspaceNav button:not(#workspaceNavToggle), #workspaceSettings button[id^=tab]')){const name=b.querySelector('.nav-label').textContent;b.setAttribute('aria-label',name);b.title=name}
 
 $('workspaceLogout').onclick=()=>$('logout').click();
 mountAccountProfile({button:$('accountProfile'),crm,onExit:message=>{reset();msg(message)}});
@@ -84,3 +91,5 @@ mountCompanyProfile({button:$('companyProfile'),crm,enabled:()=>!$('workPanel').
 
 
 mountMarketing({button:$('marketingReport'),crm,enabled:()=>!$('workPanel').hidden&&!$('dashboard').hidden});
+
+for(const id of ['companyProfile','accountProfile','marketingReport'])$(id).addEventListener('click',()=>{$('workspaceSettings').open=false});
