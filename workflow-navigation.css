@@ -1,0 +1,65 @@
+/* Scoped LAB; no external fonts. Existing dark/light toggle remains. */
+.workflow-lab, .workflow-lab .brand, .workflow-lab h1, .workflow-lab h2, .workflow-lab h3, .workflow-lab h4,
+.workflow-lab button, .workflow-lab input, .workflow-lab select, .workflow-lab textarea {
+ font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.workflow-lab {font-size: 16px;line-height:1.55}
+.workflow-lab .brand{font-weight:650;letter-spacing:-.02em}
+#workflowGuide,.workflow-order-progress,.workflow-more{
+ --wg-surface:#fffaf4;--wg-border:#a69a87;--wg-text:#272820;--wg-muted:#53574f;--wg-active:#4b352a;--wg-on:#fff;--wg-done:#d9e7d8;--wg-done-text:#204529;
+ color:var(--wg-text);
+}
+html[data-theme=dark] :is(#workflowGuide,.workflow-order-progress,.workflow-more){
+ --wg-surface:#242923;--wg-border:#72776c;--wg-text:#f3f1ea;--wg-muted:#d1d1c5;--wg-active:#ead2a8;--wg-on:#25241d;--wg-done:#304c37;--wg-done-text:#e3f2e3;
+}
+#workflowGuide{min-width:0;border:1px solid #aa9b80;border-radius:14px;background:#eee7db;padding:14px;margin:0 0 16px}
+html[data-theme=dark] #workflowGuide{background:#333a30;border-color:#938875}
+.workflow-kicker,.workflow-heading,.workflow-hint,.workflow-order-caption{margin:0 0 8px;line-height:1.45;font-size:1rem}
+.workflow-kicker,.workflow-order-caption{color:var(--wg-muted)}
+.workflow-heading{font-size:1.125rem;font-weight:650}
+.workflow-hint{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--wg-border)}
+.workflow-rail{display:flex;align-items:stretch;gap:8px;overflow-x:auto;max-width:100%;margin:0;padding:4px 2px 8px;list-style:none;scroll-snap-type:x proximity;scrollbar-color:var(--wg-border) var(--wg-surface);overscroll-behavior-inline:contain}
+.workflow-rail .workflow-chip{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:44px;min-width:108px;padding:8px 12px;border:1px solid var(--wg-border);border-radius:9px;color:var(--wg-text);background:var(--wg-surface);font-size:1rem;font-weight:550;white-space:nowrap;scroll-snap-align:center;text-align:center}
+.workflow-rail .workflow-chip[aria-current=step],.workflow-rail .workflow-chip[data-state=current]{background:var(--wg-active);color:var(--wg-on);border-color:var(--wg-active);font-weight:700}
+.workflow-rail .workflow-chip[data-state=done]{background:var(--wg-done);color:var(--wg-done-text);border-color:var(--wg-border)}
+.workflow-lab :is(button,summary,a,select,input,textarea):focus-visible,.workflow-rail:focus-visible{outline:3px solid #126fc5;outline-offset:3px}
+html[data-theme=dark] .workflow-lab :is(button,summary,a,select,input,textarea):focus-visible,html[data-theme=dark] .workflow-rail:focus-visible{outline-color:#f1d09b}
+.workflow-order-progress{padding:10px;margin:10px 0;background:var(--wg-surface);border:1px solid var(--wg-border);border-radius:10px;min-width:0}
+.workflow-order-progress .workflow-chip{font-size:1rem}
+.workflow-more{min-width:0;margin:0}
+.workflow-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--wg-border);border-radius:9px;background:var(--wg-surface);font-size:1rem;font-weight:600;list-style:none}
+.workflow-more summary::before{content:'＋';font-size:1.1em}
+.workflow-more[open] summary::before{content:'−'}
+.workflow-more-list{display:grid;gap:8px;margin-top:8px}
+.workflow-more-list button{min-height:44px}
+#workflowEstimateAnchor,#workflowFinanceAnchor{scroll-margin:20px}
+@media(min-width:1050px){#workspaceLayout.nav-collapsed #workspaceMore summary{font-size:0;padding:9px;justify-content:center}#workspaceLayout.nav-collapsed #workspaceMore summary::before{font-size:20px}}
+@media(max-width:1049px){
+ #workspaceNav{gap:8px;display:flex;flex-wrap:wrap;margin:8px 0 14px}
+ /* the three workflow shortcuts are duplicated in the rail, which is always visible above each panel */
+ #workspaceNav :is(#tabLeads,#tabFinance,#tabOperations){display:none}
+ #workspaceNav > button,#workspaceMore{flex:1 1 90px}
+ #workspaceNav #workspaceLogout,#workspaceNavToggle{display:none}
+ #workspaceNav #workspaceMore button{width:100%;text-align:left}
+ #dashboard>.toolbar{align-items:flex-start}
+ .workflow-lab .workflow-more-list button,.workflow-lab #workspaceNav>button{min-height:44px;font-size:1rem}
+}
+@media(max-width:480px){#workflowGuide{padding:10px}.workflow-rail .workflow-chip{min-width:98px;padding:8px 10px}.workflow-lab #workspaceSettings{width:100%}}
+@media(prefers-reduced-motion:reduce){.workflow-rail{scroll-behavior:auto}}
+
+/* LAB v3: one discreet gear, settings overlay rather than occupying main work area. */
+#workspaceSettings.workflow-settings{position:relative;width:auto;flex:0 0 auto;z-index:20}
+#workspaceSettings.workflow-settings summary{min-width:44px;width:44px;height:44px;padding:4px;justify-content:center;line-height:1;font-size:1.55rem}
+#workspaceSettings.workflow-settings summary::before{content:none}
+#workspaceSettings.workflow-settings[open] summary{outline:2px solid var(--wg-border);outline-offset:1px}
+#workspaceSettings.workflow-settings>.workflow-more-list{position:absolute;inset-inline-end:0;top:100%;margin-top:8px;width:min(78vw,300px);max-height:65vh;overflow:auto;background:var(--wg-surface);border:1px solid var(--wg-border);border-radius:12px;padding:10px;box-shadow:0 5px 16px #0004}
+#workspaceSettings.workflow-settings>.workflow-more-list button{width:100%;min-height:44px;text-align:left;white-space:normal;font-size:1rem}
+#workspaceSettings .nav-icon{display:none}
+
+
+/* LAB v5: one quiet slate-blue navigation band; retain step shape and champagne active. */
+#workflowGuide .workflow-rail{--rail-bg:#e1e9ee;--rail-border:#8797a0;--rail-text:#283741;background:var(--rail-bg);border-radius:11px;padding:8px;gap:8px}
+html[data-theme=dark] #workflowGuide .workflow-rail{--rail-bg:#34444e;--rail-border:#879ba7;--rail-text:#f2f4f3}
+#workflowGuide .workflow-rail .workflow-chip:not([aria-current=step]){background:var(--rail-bg);border-color:var(--rail-border);color:var(--rail-text)}
+
+@media(max-width:1049px){#dashboard>.toolbar>.toolbar{margin-left:auto;justify-content:flex-end}}
