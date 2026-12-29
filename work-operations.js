@@ -1,3 +1,4 @@
+import {makeOrderProgress} from './workflow-guide.js?v=1';
 import {photoPanel} from './photo-reports.js?v=1';
 import {createSnapshotOrderApi} from './snapshot-order-api.js?v=1';
 /** Existing authoritative v05 RPC adapter. No demo data or credentials. */
@@ -48,7 +49,7 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
  const team=(action,p={})=>crm.request('/rest/v1/rpc/crm_team_flow','POST',{action,p});
  async function authorized(t){let ses=await call('session');if(!active(t))return false;if(ses?.role!=='admin'||ses.lab!==true){staff=[];crews=[];specs=[];body.replaceChildren();say('Требуется роль администратора рабочего LAB.');return false}return true}
  const menu=[['orders','Заказы'],['crews','Бригады'],['staff','Персонал'],['summary','Статистика']];
- for(let [key,title] of menu)bar.append(btn(title,()=>run(async t=>{tab=key;offset=0;await refresh(t)})));
+ for(let [key,title] of menu){const b=btn(title,()=>run(async t=>{tab=key;offset=0;await refresh(t)}));if(key==='orders')b.dataset.workflowOrders='true';bar.append(b)}
  async function refresh(t){
  if(!(await authorized(t)))return;
  if(tab==='orders'||tab==='crews'||tab==='staff'){
@@ -64,7 +65,7 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
   await call('order.'+action,{id:o.id,...extra});if(active(t))await refresh(t)
  })}
  function buildOrder(o){
-  let c=card(o.summary);let labelSpec=specs.find(s=>s.code===o.spec)?.label??o.spec;
+  let c=card(o.summary);c.append(makeOrderProgress(document,{state:o.state,linked:Boolean(o.snapshot_link)}));let labelSpec=specs.find(s=>s.code===o.spec)?.label??o.spec;
   c.append(el('p',(stateNames[o.state]??o.state)+' · '+o.due_on+' · Приоритет '+o.priority,'ops-caption'),pairs([['Направление',labelSpec],['Район',o.district],['Бригада',crews.find(x=>x.id===o.crew_id)?.label??'Не назначена'],['ID',o.id]]));
   if(o.contact)c.append(detail('Контакт · только LAB',pairs([['Имя',o.contact.name],['Телефон',o.contact.phone],['Адрес',o.contact.address]])));
   let ul=el('ul');for(let line of o.lines??[])ul.append(el('li',line.label+' · '+fmt(line.qty)+' '+line.unit));c.append(ul);
@@ -182,7 +183,7 @@ export function mountWorkOperations({root,crm,getLeads,enhanceSelect,onError=()=
   })),report);body.append(c);
  }
  run(refresh);
- return {dispose(){dead=true;epoch++;staff=[];crews=[];specs=[];invitations=[];memberships=[];for(let k of Object.keys(filters))filters[k]='';root.replaceChildren();}};
+ return {openOrders(){if(tab!=='orders')return run(async t=>{tab='orders';offset=0;await refresh(t)})},dispose(){dead=true;epoch++;staff=[];crews=[];specs=[];invitations=[];memberships=[];for(let k of Object.keys(filters))filters[k]='';root.replaceChildren();}};
 }
 
 
