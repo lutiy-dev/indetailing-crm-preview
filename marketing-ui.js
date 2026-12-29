@@ -1,0 +1,13 @@
+const zones={river_park:'Ривер Парк',zilart:'ЗИЛАРТ',kashirka:'Каширка'},sources={yandex:'Яндекс',vk:'VK',offline:'QR / офлайн'};
+const E=(tag,text)=>{const d=document.createElement(tag);if(text!=null)d.textContent=text;return d};
+const money=x=>x==null?'Не подключено':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(Number(x)/100);
+export function formatMarketingRow(r){return [zones[r.zone]??'Не определена',sources[r.source]??'Не определён',String(r.leads),String(r.orders),String(r.closedOrders),money(r.receivedNetMinor),money(r.closedMarginMinor),money(r.spendMinor),money(r.marginAfterAdsMinor)]}
+export function marketingReportApi(crm){return crm.request('/rest/v1/rpc/crm_lab_marketing_report','POST',{})}
+export function mountMarketing({button,crm,enabled=()=>true}){
+ const dialog=E('dialog'),title=E('h2','Маркетинг · LAB');title.id='marketingTitle';dialog.className='account-profile-dialog';dialog.setAttribute('aria-labelledby',title.id);Object.assign(dialog.style,{width:'min(96vw,960px)',maxHeight:'88vh',overflow:'auto'});
+ const note=E('p','Только тестовые заявки с зарегистрированными UTM-метками. Реальные рекламные кабинеты, Метрика, Вордстат и расходы не подключены. Данные за весь период; поступления за вычетом возвратов отдельно от маржи закрытых заказов до накладных расходов.');
+ const status=E('p');status.setAttribute('role','status');const box=E('div');box.style.overflowX='auto';const close=E('button','Закрыть');close.type='button';close.className='secondary';dialog.append(title,note,status,box,close);document.body.append(dialog);
+ let revision=0;function clear(){revision++;box.replaceChildren();status.textContent=''}close.onclick=()=>dialog.close();dialog.addEventListener('close',clear);
+ button.onclick=async()=>{if(!crm.token||!enabled()||dialog.open)return;clear();dialog.showModal();const v=revision;status.textContent='Загружаем отчёт…';try{const data=await marketingReportApi(crm);if(v!==revision||!dialog.open||!enabled()||!crm.token)return;if(data?.mode!=='LAB'||!Array.isArray(data.campaigns))throw Error('INVALID_REPORT');const table=E('table'),h=E('tr');for(const t of ['Зона','Источник','Заявки','Заказы','Закрытые','Поступления − возвраты','Маржа заказов до рекламы','Расход рекламы','После рекламы'])h.append(E('th',t));table.append(h);for(const r of data.campaigns){const tr=E('tr');for(const text of formatMarketingRow(r))tr.append(E('td',text));table.append(tr)}box.append(table);status.textContent='Включены 3 зоны и 9 тестовых кампаний. До подключения расходов результат рекламы не рассчитывается.'}catch{if(v===revision&&dialog.open)status.textContent='Не удалось загрузить маркетинговый отчёт.'}};
+ return {close:()=>dialog.close()};
+}
