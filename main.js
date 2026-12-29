@@ -1,3 +1,4 @@
+import {mountCompanyProfile} from './company-profile-ui.js?v=1';
 import {mountAccountProfile} from './account-profile.js?v=1';
 import {mountPartners} from './partners-ui.js?v=1';
 import {mountMultiFlow} from './multi-flow-ui.js?v=4';
@@ -75,6 +76,7 @@ for(const b of $('workspaceNav').querySelectorAll('button:not(#workspaceNavToggl
 
 $('workspaceLogout').onclick=()=>$('logout').click();
 mountAccountProfile({button:$('accountProfile'),crm,onExit:message=>{reset();msg(message)}});
+mountCompanyProfile({button:$('companyProfile'),crm,enabled:()=>!$('workPanel').hidden&&!$('dashboard').hidden});
 
 
 
