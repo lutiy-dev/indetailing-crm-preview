@@ -26,12 +26,12 @@ export class Activation {
 // Supabase's native recovery email opens this page with an ephemeral session in the URL fragment.
 // Only a short-lived access credential may be retained by the current browser history entry.
 // Never retain refresh tokens, passwords, or service keys.
-export function readRecoveryFragment(hash){
+export function readRecoveryFragment(hash,expected='recovery'){
   if(!hash||hash==='#')return null;
   const p=new URLSearchParams(hash.replace(/^#/,''));
   if(p.has('error')||p.has('error_code'))throw Error('Ссылка недействительна или истекла. Запросите новое письмо.');
   const fields=['type','access_token','token_type','expires_in'];
-  if(fields.some(k=>p.getAll(k).length!==1)||p.get('type')!=='recovery'||p.get('token_type').toLowerCase()!=='bearer')throw Error('Это не ссылка восстановления. Запросите новое письмо.');
+  if(fields.some(k=>p.getAll(k).length!==1)||!['invite','recovery'].includes(expected)||p.get('type')!==expected||p.get('token_type').toLowerCase()!=='bearer')throw Error('Это не ссылка восстановления. Запросите новое письмо.');
   const access=p.get('access_token'),ttl=Number(p.get('expires_in'));
   if(access.length>16384||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(access)||!Number.isFinite(ttl)||ttl<=0)throw Error('Ссылка недействительна или истекла. Запросите новое письмо.');
   return {access};
@@ -81,20 +81,20 @@ export class LinkRecovery{
 
 const HISTORY_KIND='indetailing.recovery.v1';
 export function clearRecoveryHistory(){return {kind:HISTORY_KIND};}
-export function recoveryHistory(hash,prior,now=Date.now()){
+export function recoveryHistory(hash,prior,now=Date.now(),expected='recovery'){
  const blocked=error=>({active:true,state:clearRecoveryHistory(),error});
  if(hash){
   try{
-   const parsed=readRecoveryFragment(hash);
+   const parsed=readRecoveryFragment(hash,expected);
    if(!parsed)throw Error('Ссылка недействительна. Запросите новое письмо.');
    const p=new URLSearchParams(hash.replace(/^#/,''));
    const ttl=Math.min(Number(p.get('expires_in'))*1000,600000);
    const expiresAt=now+ttl;
    if(!Number.isFinite(expiresAt)||expiresAt<=now)throw Error('Ссылка истекла. Запросите новое письмо.');
-   return {active:true,state:{kind:HISTORY_KIND,access:parsed.access,expiresAt}};
+   return {active:true,state:{kind:HISTORY_KIND,access:parsed.access,expiresAt,mode:expected}};
   }catch(err){return blocked(err.message);}
  }
  if(prior?.kind!==HISTORY_KIND)return {active:false};
- if(typeof prior.access!=='string'||prior.access.length>16384||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(prior.access)||!Number.isFinite(prior.expiresAt)||prior.expiresAt<=now||prior.expiresAt>now+600000)return blocked('Сессия восстановления завершена или истекла. Запросите новое письмо.');
+ if((prior.mode??'recovery')!==expected||typeof prior.access!=='string'||prior.access.length>16384||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(prior.access)||!Number.isFinite(prior.expiresAt)||prior.expiresAt<=now||prior.expiresAt>now+600000)return blocked('Сессия восстановления завершена или истекла. Запросите новое письмо.');
  return {active:true,state:{kind:HISTORY_KIND,access:prior.access,expiresAt:prior.expiresAt}};
 }

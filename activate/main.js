@@ -1,5 +1,5 @@
 import {config} from '../config.js';
-import {Activation,LinkRecovery,recoveryHistory,clearRecoveryHistory} from './activation.js?v=5';
+import {Activation,LinkRecovery,recoveryHistory,clearRecoveryHistory} from './activation.js?v=6';
 const form=document.getElementById('activateForm'),message=document.getElementById('message'),success=document.getElementById('success'),show=document.getElementById('showPasswords'),intro=document.getElementById('activationIntro'),title=document.querySelector('h1'),button=form.querySelector('button');
 const mode=new URLSearchParams(location.search).get('mode')==='recovery'?'recovery':'invite';
 const a=new Activation(config,undefined,mode);
@@ -9,11 +9,13 @@ if(mode==='recovery'){
   title.textContent='Восстановление пароля';
   intro.textContent='Введите свою почту и новый одноразовый код восстановления. Придумайте новый пароль (12–72 символа).';
 }
-const nav=recoveryHistory(location.hash,history.state);
+const nativeType=new URLSearchParams(location.hash.replace(/^#/, '')).get('type');
+const linkType=nativeType==='invite'?'invite':nativeType==='recovery'?'recovery':history.state?.mode==='invite'?'invite':mode;
+const nav=recoveryHistory(location.hash,history.state,Date.now(),linkType);
 const clearHistory=()=>{try{history.replaceState(clearRecoveryHistory(),'',location.pathname+location.search);}catch{}};
 let expireTimer=null;
 if(nav.active){
-  linkMode=true;title.textContent='Восстановление пароля';
+  linkMode=true;title.textContent=linkType==='invite'?'Активация учётной записи':'Восстановление пароля';
   codeField.disabled=true;codeField.closest('label').remove();
   form.elements.password.disabled=form.elements.repeat.disabled=show.disabled=true;
   form.elements.email.readOnly=true;button.disabled=true;
@@ -28,7 +30,7 @@ if(nav.active){
     expireTimer=setTimeout(()=>{
       clearHistory();linkReady=false;button.disabled=true;
       form.elements.password.disabled=form.elements.repeat.disabled=show.disabled=true;
-      message.textContent='Время восстановления истекло. Запросите новое письмо.';
+      message.textContent='Время действия ссылки истекло. Запросите новое письмо.';
     },Math.max(0,expiresAt-Date.now()));
     linkFlow.identify().then(email=>{
       if(Date.now()>=expiresAt){clearHistory();return;}
